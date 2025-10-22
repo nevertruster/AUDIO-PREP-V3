@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Concert Report App</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M20,90 L20,30 C20,10 40,10 40,30 L40,90 Z' fill='%232E3440'/%3E%3Cpath d='M60,90 L60,30 C60,10 80,10 80,30 L80,90 Z' fill='%232E3440'/%3E%3Cpath d='M42,90 L42,15 C42,0 58,0 58,15 L58,90 Z' fill='%2381A1C1'/%3E%3C/svg%3E">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#81A1C1">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script>
+      (function() {
+        try {
+          const theme = localStorage.getItem('app-theme') || 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {
+          console.error('Failed to set initial theme from localStorage', e);
+        }
+      })();
+    </script>
+    <style>
+        @import url('https://rsms.me/inter/inter.css');
+        html { 
+            font-family: 'Inter', sans-serif;
+            --bg-light: #F9FAFB;
+            --bg-white: #FFFFFF;
+            --accent: #81A1C1;
+            --text-dark: #2E3440;
+            --text-medium: #4C566A;
+            --border-light: #E5E7EB;
+            --border-medium: #D8DEE9;
+            --bg-inner-component: #F3F4F6;
+            --bg-canvas: #111827;
+            --button-text-color: #FFFFFF;
+            --bg-grid-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='%23D8DEE9' fill-opacity='0.4'%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3C/g%3E%3C/svg%3E");
+            --stageplot-grid-stroke: rgba(255,255,255,0.1);
+            --stageplot-grid-text: rgba(255,255,255,0.3);
+        }
+        html[data-theme="dark"] {
+            --bg-light: #111827;
+            --bg-white: #1F2937;
+            --text-dark: #F9FAFB;
+            --text-medium: #9CA3AF;
+            --border-light: #374151;
+            --border-medium: #4B5563;
+            --bg-inner-component: #374151;
+            --bg-canvas: #0d1117;
+            --button-text-color: #FFFFFF;
+            --bg-grid-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='%234B5563' fill-opacity='0.4'%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3C/g%3E%3C/svg%3E");
+            --stageplot-grid-stroke: rgba(255,255,255,0.1);
+            --stageplot-grid-text: rgba(255,255,255,0.3);
+        }
+        body { 
+            background-color: var(--bg-light); 
+            background-image: var(--bg-grid-svg);
+            color: var(--text-dark);
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        .neon-accent { 
+            background: linear-gradient(45deg, var(--accent), #b1c6de);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .bg-component { background-color: var(--bg-white); }
+        .bg-canvas { background-color: var(--bg-canvas); }
+        .bg-inner-component { background-color: var(--bg-inner-component); }
+        .text-primary { color: var(--text-dark); }
+        .text-secondary { color: var(--text-medium); }
+        .border-component { border-color: var(--border-light); }
+        .border-accent { border-color: var(--accent); }
+        .text-accent { color: var(--accent); }
+        
+        .button-primary { 
+            background-color: var(--accent);
+            color: var(--button-text-color);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-radius: 0.375rem;
+            padding: 0.6rem 1.2rem;
+            border: 1px solid rgba(0,0,0,0.15);
+            border-bottom: 4px solid rgba(0,0,0,0.3);
+            box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.1);
+            transition: all 0.1s ease-in-out;
+        }
+        .button-primary:hover:not(:disabled) {
+            background-color: #5E81AC;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.15);
+        }
+        .button-primary:active:not(:disabled) {
+            transform: translateY(1px);
+            border-bottom-width: 1px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+        }
+        html[data-theme="dark"] .button-primary:active:not(:disabled) {
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+        }
+        .button-primary:disabled {
+            background-color: #9CA3AF;
+            cursor: not-allowed;
+            box-shadow: none;
+            border-bottom-width: 1px;
+        }
+
+        .input-field {
+            background-color: var(--bg-white);
+            border: 1px solid var(--border-medium);
+            color: var(--text-dark);
+            border-radius: 0.375rem;
+            padding: 0.5rem 0.75rem;
+            transition: border-color 0.2s, box-shadow 0.2s, background-color 0.3s, color 0.3s;
+        }
+        .input-field:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(129, 161, 193, 0.3);
+        }
+        html[data-theme="dark"] .input-field:focus {
+            box-shadow: 0 0 0 3px rgba(129, 161, 193, 0.4);
+        }
+
+
+        .sidebar {
+            background-color: var(--bg-white);
+            box-shadow: 0 0 20px rgba(0,0,0,0.05);
+            border-right: 1px solid var(--border-light);
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+         html[data-theme="dark"] .sidebar {
+            box-shadow: 0 0 20px rgba(0,0,0,0.25);
+        }
+
+        .sidebar .nav-link {
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.375rem;
+            margin: 0.25rem 0;
+            border-left: 4px solid transparent;
+            transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+        }
+        .sidebar .nav-link.text-secondary:hover {
+            border-left-color: var(--accent);
+            background-color: var(--bg-inner-component);
+            color: var(--accent);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .content-fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+
+        .svg-text-primary {
+            fill: var(--text-dark);
+        }
+    </style>
+<script type="importmap">
+{
+  "imports": {
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
+    "react-dom": "https://aistudiocdn.com/react-dom@^19.2.0",
+    "react/": "https://aistudiocdn.com/react@^19.2.0/",
+    "react": "https://aistudiocdn.com/react@^19.2.0",
+    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.25.0",
+    "firebase/": "https://aistudiocdn.com/firebase@^12.4.0/"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+<body>
+    <div id="root"></div>
+    <script type="module" src="/src/index.tsx"></script>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').then(registration => {
+            console.log('ServiceWorker registration successful with scope: ', registration.scope);
+          }, err => {
+            console.log('ServiceWorker registration failed: ', err);
+          });
+        });
+      }
+    </script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+import React, { useState } from 'react';
+import type { Rack as RackType } from '../../types';
+import Card from '../common/Card';
+import Button from '../common/Button';
+import Modal from '../common/Modal';
+import Input from '../common/Input';
+import Rack from '../rack/Rack';
+import { useAppContext } from '../../contexts/AppContext';
+import EmptyState from '../common/EmptyState';
+
+const RackIconSVG = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" className="h-full w-full" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+    </svg>
+);
+
+
+const RackBuilderView: React.FC = () => {
+    const { racks, addRack, updateRack, deleteRack } = useAppContext();
+    const [isRackModalOpen, setRackModalOpen] = useState(false);
+    
+    return (
+        <div className="space-y-8">
+            <Card>
+                <div className="flex justify-between items-center">
+                    <h2 className="text-2xl font-bold neon-accent">Rack Builder</h2>
+                    <Button onClick={() => setRackModalOpen(true)}>Add New Rack</Button>
+                </div>
+            </Card>
+            
+            {racks.length === 0 ? (
+                <EmptyState
+                    icon={<RackIconSVG />}
+                    title="No Racks Created Yet"
+                    message="Get started by creating your first equipment rack."
+                    actionText="Add New Rack"
+                    onActionClick={() => setRackModalOpen(true)}
+                />
+            ) : (
+                <div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-8 items-start">
+                    {racks.map(rack => (
+                        <Rack
+                            key={rack.id}
+                            rack={rack}
+                            onUpdate={updateRack}
+                            onDeleteRack={deleteRack}
+                        />
+                    ))}
+                </div>
+            )}
+
+
+            <AddRackModal 
+                isOpen={isRackModalOpen} 
+                onClose={() => setRackModalOpen(false)} 
+                onAddRack={addRack}
+                title="Create New Rack"
+            />
+        </div>
+    );
+};
+
+
+interface AddRackModalProps {
+    isOpen: boolean;
+    onClose: () => void;
+    onAddRack: (rack: Omit<RackType, 'id' | 'equipmentFront' | 'equipmentBack'>) => void;
+    title: string;
+}
+
+const AddRackModal: React.FC<AddRackModalProps> = ({ isOpen, onClose, onAddRack, title }) => {
+    const [name, setName] = useState('FOH Rack');
+    const [type, setType] = useState<'single' | 'double'>('single');
+    const [height, setHeight] = useState(16);
+
+    const handleAdd = () => {
+        onAddRack({ name, type, height: parseInt(String(height), 10) });
+        onClose();
+    };
+
+    return (
+        <Modal isOpen={isOpen} onClose={onClose} title={title}>
+            <div className="space-y-4">
+                <Input label="Rack Name" value={name} onChange={e => setName(e.target.value)} />
+                <div>
+                    <label className="block text-sm font-medium text-secondary mb-1">Type</label>
+                    <select value={type} onChange={e => setType(e.target.value as 'single' | 'double')} className="w-full input-field">
+                        <option value="single">Single</option>
+                        <option value="double">Double</option>
+                    </select>
+                </div>
+                <Input label={`Height (1-48U)`} type="number" value={height} onChange={e => setHeight(Math.max(1, Math.min(48, parseInt(e.target.value, 10) || 1)))} />
+            </div>
+            <div className="mt-6 text-right">
+                <Button onClick={handleAdd}>Create Rack</Button>
+            </div>
+        </Modal>
+    );
+};
+
+export default RackBuilderView;

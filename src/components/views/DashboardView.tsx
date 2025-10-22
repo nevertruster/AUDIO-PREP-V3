@@ -1,0 +1,133 @@
+
+import React, { useState, useCallback, memo } from 'react';
+import { useAppContext } from '../../contexts/AppContext';
+import type { Units } from '../../types';
+import Card from '../common/Card';
+import Input from '../common/Input';
+import ContactsCard from '../dashboard/ContactsCard';
+import LocationCard from '../dashboard/LocationCard';
+import AccessCodeCard from '../dashboard/AccessCodeCard';
+
+const EventDetailsCard: React.FC = () => {
+    const { eventData, setEventData } = useAppContext();
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setEventData(prev => ({...prev, [e.target.name]: e.target.value}));
+    };
+
+    return (
+        <Card>
+            <h2 className="text-xl font-bold mb-4 text-primary">Event Details</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Input label="Event Name" name="name" value={eventData.name} onChange={handleChange} />
+                <Input label="Location" name="location" value={eventData.location} onChange={handleChange} />
+                <Input label="Team Lead" name="teamLead" value={eventData.teamLead} onChange={handleChange} />
+                <Input label="Prod Manager" name="prodManager" value={eventData.prodManager} onChange={handleChange} />
+                <Input label="Billing Company" name="billingCompany" value={eventData.billingCompany} onChange={handleChange} />
+                <Input label="Prep Date" name="prepDate" type="date" value={eventData.prepDate} onChange={handleChange} />
+                <Input label="Load-in Date" name="loadInDate" type="date" value={eventData.loadInDate} onChange={handleChange} />
+                <Input label="Show Date" name="showDate" type="date" value={eventData.showDate} onChange={handleChange} />
+            </div>
+        </Card>
+    );
+};
+
+const EquipmentSummary: React.FC = () => {
+    const { equipment } = useAppContext();
+    const totalItems = Object.values(equipment).reduce((total, mainCat) => 
+        total + Object.values(mainCat).reduce((subTotal, items) => subTotal + items.length, 0), 0);
+
+    const usedItems = Object.values(equipment)
+        .flatMap(mainCat => Object.values(mainCat))
+        .flat()
+        .filter(item => {
+            if (typeof item.units === 'number') {
+                return item.units > 0;
+            } else if (typeof item.units === 'object' && item.units !== null) {
+                // FIX: Add type annotation for 'u' to resolve type error.
+                return Object.values(item.units as Units).some((u: number) => u > 0);
+            }
+            return false;
+        }).length;
+
+    return (
+        <Card>
+            <h2 className="text-xl font-bold mb-4 text-primary">Equipment Summary</h2>
+            <div className="flex justify-around text-center">
+                <div>
+                    <p className="text-3xl font-bold text-accent">{Object.keys(equipment).length}</p>
+                    <p className="text-secondary">Main Categories</p>
+                </div>
+                <div>
+                    <p className="text-3xl font-bold text-accent">{totalItems}</p>
+                    <p className="text-secondary">Total Item Types</p>
+                </div>
+                <div>
+                    <p className="text-3xl font-bold text-accent">{usedItems}</p>
+                    <p className="text-secondary">Used Item Types</p>
+                </div>
+            </div>
+        </Card>
+    );
+};
+
+const AttachmentsList: React.FC = () => {
+    const { attachments } = useAppContext();
+    return (
+        <Card>
+            <h2 className="text-xl font-bold mb-4 text-primary">Attachments</h2>
+            {attachments.length > 0 ? (
+                <ul className="space-y-2">
+                    {attachments.map(att => (
+                        <li key={att.id} className="flex justify-between items-center bg-inner-component p-3 rounded-md">
+                            <a href={att.url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline font-medium">{att.name}</a>
+                        </li>
+                    ))}
+                </ul>
+            ) : <p className="text-secondary">No attachments added yet.</p>}
+        </Card>
+    );
+};
+
+
+
+const DashboardView: React.FC = () => {
+    const { racks, eventData } = useAppContext();
+
+    return (
+        <div className="space-y-8">
+            <h1 className="text-3xl font-bold text-primary neon-text">Project Dashboard</h1>
+            
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div className="lg:col-span-2 space-y-8">
+                    <EventDetailsCard />
+                    <EquipmentSummary />
+                    <AttachmentsList />
+                </div>
+                <div className="space-y-8">
+                    <ContactsCard />
+                    <LocationCard location={eventData.location} />
+                    <AccessCodeCard />
+                    {racks.length > 0 && (
+                        <Card>
+                            <h2 className="text-xl font-bold mb-4 text-primary">Rack Summary</h2>
+                             <div className="space-y-2">
+                                {racks.map(rack => (
+                                    <div key={rack.id} className="bg-inner-component p-3 rounded-lg flex justify-between items-center">
+                                        <div>
+                                            <h3 className="font-bold text-primary">{rack.name}</h3>
+                                            <span className="text-xs text-secondary">{rack.height}U, {rack.type} width</span>
+                                        </div>
+                                        <span className="text-sm font-bold text-accent">{rack.equipmentFront.length + rack.equipmentBack.length} items</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </Card>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default DashboardView;
