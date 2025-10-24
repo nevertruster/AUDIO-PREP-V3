@@ -21,6 +21,8 @@ import AuthView from './components/views/AuthView';
 import IncidentsView from './components/views/IncidentsView';
 import TransportView from './components/views/TransportView';
 import AdminLogView from './components/views/AdminLogView';
+import TechnicianForm from './components/views/TechnicianForm';
+import TechniciansView from './components/views/TechniciansView';
 
 // Import Common Components
 import Logo from './components/common/Logo';
@@ -55,9 +57,9 @@ const NavLink: React.FC<{ view: ViewType; currentView: ViewType; onClick: () => 
     </button>
 );
 
-const SidebarNav: React.FC<{ 
-    currentView: ViewType; 
-    onNavigate: (view: ViewType) => void; 
+const SidebarNav: React.FC<{
+    currentView: ViewType;
+    onNavigate: (view: ViewType) => void;
     onGoHome: () => void;
     isCurrentUserAdmin: boolean;
 }> = React.memo(({ currentView, onNavigate, onGoHome, isCurrentUserAdmin }) => {
@@ -175,7 +177,7 @@ const ProjectEditorView: React.FC = () => {
 };
 
 const AppRouter: React.FC = () => {
-    const { activeProjectId, currentUser, isLoadingAuth } = useStore();
+    const { activeProjectId, currentUser, isLoadingAuth, currentUserTechnician, currentGlobalView, isCurrentUserAdmin } = useStore();
 
     if (isLoadingAuth) {
         return (
@@ -188,15 +190,33 @@ const AppRouter: React.FC = () => {
     if (!currentUser) {
         return <AuthView />;
     }
+
+    // Admins can bypass the technician form requirement.
+    if (!isCurrentUserAdmin && !currentUserTechnician) {
+        return <TechnicianForm />;
+    }
+
+    let view;
+    if (activeProjectId) {
+        view = <ProjectEditorView />;
+    } else {
+        switch (currentGlobalView) {
+            case 'technicians':
+                view = isCurrentUserAdmin ? <TechniciansView /> : <ProjectsView />;
+                break;
+            case 'projects':
+            default:
+                view = <ProjectsView />;
+        }
+    }
     
     return (
         <>
-            {activeProjectId ? <ProjectEditorView /> : <ProjectsView />}
+            {view}
             <ToastContainer />
         </>
     );
 };
-
 const App: React.FC = () => {
     return (
         <>

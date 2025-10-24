@@ -9,9 +9,9 @@ import LocationCard from '../dashboard/LocationCard';
 import AccessCodeCard from '../dashboard/AccessCodeCard';
 
 const EventDetailsCard: React.FC = () => {
-    const { eventData, setEventData } = useStore();
+    const { eventData, setEventData, technicians, isCurrentUserAdmin } = useStore();
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         setEventData(prev => ({...prev, [e.target.name]: e.target.value}));
     };
 
@@ -19,16 +19,26 @@ const EventDetailsCard: React.FC = () => {
         <Card>
             <h2 className="text-xl font-bold mb-4 text-primary">Event Details</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input label="Event Name" name="name" value={eventData.name} onChange={handleChange} />
-                <Input label="Location" name="location" value={eventData.location} onChange={handleChange} />
-                <Input label="Team Lead" name="teamLead" value={eventData.teamLead} onChange={handleChange} />
-                <Input label="Prod Manager" name="prodManager" value={eventData.prodManager} onChange={handleChange} />
-                <Input label="Billing Company" name="billingCompany" value={eventData.billingCompany} onChange={handleChange} />
-                <Input label="Prep Date" name="prepDate" type="date" value={eventData.prepDate} onChange={handleChange} />
-                <Input label="Load-in Date" name="loadInDate" type="date" value={eventData.loadInDate} onChange={handleChange} />
-                <Input label="Show Date" name="showDate" type="date" value={eventData.showDate} onChange={handleChange} />
-                <Input label="Event Start Date" name="eventStartDate" type="date" value={eventData.eventStartDate || ''} onChange={handleChange} />
-                <Input label="Event End Date" name="eventEndDate" type="date" value={eventData.eventEndDate || ''} onChange={handleChange} />
+                <Input label="Event Name" name="name" value={eventData.name} onChange={handleChange} disabled={!isCurrentUserAdmin} />
+                <Input label="Location" name="location" value={eventData.location} onChange={handleChange} disabled={!isCurrentUserAdmin} />
+                <div>
+                    <label htmlFor="teamLead" className="block text-sm font-medium text-secondary mb-1">Team Lead</label>
+                    <select id="teamLead" name="teamLead" value={eventData.teamLead} onChange={handleChange} className="w-full input-field" disabled={!isCurrentUserAdmin}>
+                        <option value="">Select a Team Lead</option>
+                        {technicians.map(tech => (
+                            <option key={tech.id} value={`${tech.firstName} ${tech.lastName}`}>
+                                {tech.firstName} {tech.lastName}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+                <Input label="Prod Manager" name="prodManager" value={eventData.prodManager} onChange={handleChange} disabled={!isCurrentUserAdmin} />
+                <Input label="Billing Company" name="billingCompany" value={eventData.billingCompany} onChange={handleChange} disabled={!isCurrentUserAdmin} />
+                <Input label="Prep Date" name="prepDate" type="date" value={eventData.prepDate} onChange={handleChange} disabled={!isCurrentUserAdmin} />
+                <Input label="Load-in Date" name="loadInDate" type="date" value={eventData.loadInDate} onChange={handleChange} disabled={!isCurrentUserAdmin} />
+                <Input label="Show Date" name="showDate" type="date" value={eventData.showDate} onChange={handleChange} disabled={!isCurrentUserAdmin} />
+                <Input label="Event Start Date" name="eventStartDate" type="date" value={eventData.eventStartDate || ''} onChange={handleChange} disabled={!isCurrentUserAdmin} />
+                <Input label="Event End Date" name="eventEndDate" type="date" value={eventData.eventEndDate || ''} onChange={handleChange} disabled={!isCurrentUserAdmin} />
             </div>
         </Card>
     );

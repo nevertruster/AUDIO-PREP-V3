@@ -3,7 +3,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { collection, query, onSnapshot, orderBy, doc, setDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import useStore from './store/useStore';
-import type { Project, ProjectTemplate, PresenceData } from './types';
+import type { Project, ProjectTemplate, PresenceData, Technician } from './types';
 import { ADMIN_EMAILS } from './constants';
 import { initialEventDetails, initialEquipment } from './appData';
 
@@ -18,10 +18,13 @@ export const AppInitializer = () => {
     const setProjectTemplates = useStore(state => state.setProjectTemplates);
     const setPresence = useStore(state => state.setPresence);
     const setIsCurrentUserAdmin = useStore(state => state.setIsCurrentUserAdmin);
+    const setCurrentUserTechnician = useStore(state => state.setCurrentUserTechnician);
+    const setTechnicians = useStore(state => state.setTechnicians);
 
     const currentUser = useStore(state => state.currentUser);
     const activeProjectId = useStore(state => state.activeProjectId);
     const projects = useStore(state => state.projects);
+    const isCurrentUserAdmin = useStore(state => state.isCurrentUserAdmin);
 
     const setEventData = useStore(state => state.setEventData);
     const setEquipment = useStore(state => state.setEquipment);
@@ -51,25 +54,60 @@ export const AppInitializer = () => {
         }
     }, [theme]);
 
-    // Effect for handling authentication state
+    // Effect for handling authentication state and user-specific data
     useEffect(() => {
+        let unsubscribeTechnician: (() => void) | null = null;
+
         const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+            if (unsubscribeTechnician) {
+                unsubscribeTechnician();
+                unsubscribeTechnician = null;
+            }
             setCurrentUser(user);
-            setIsLoadingAuth(false);
+
             if (user) {
                 setIsCurrentUserAdmin(ADMIN_EMAILS.includes(user.email || ''));
+
+                const techDocRef = doc(db, 'technicians', user.uid);
+                unsubscribeTechnician = onSnapshot(techDocRef, 
+                    (docSnap) => { // Success callback
+                        if (docSnap.exists()) {
+                            setCurrentUserTechnician({ id: docSnap.id, ...docSnap.data() } as Technician);
+                        } else {
+                            setCurrentUserTechnician(null);
+                        }
+                        setIsLoadingAuth(false); // Set loading to false AFTER check is complete
+                    },
+                    (error) => { // Error callback
+                        console.error("Error fetching technician profile:", error);
+                        addToast("Could not check technician profile.", "error");
+                        setCurrentUserTechnician(null); // Assume no profile on error
+                        setIsLoadingAuth(false); // Also set loading to false on error
+                    }
+                );
             } else {
+                // No user, so we are done loading for this state.
                 setProjects([]);
                 setActiveProjectId(null);
+                setCurrentUserTechnician(null);
+                setIsLoadingAuth(false);
             }
         });
-        return () => unsubscribeAuth();
-    }, [setCurrentUser, setIsLoadingAuth, setProjects, setActiveProjectId, setIsCurrentUserAdmin]);
 
-    // Effect for fetching projects and templates from Firestore
+        return () => {
+            unsubscribeAuth();
+            if (unsubscribeTechnician) {
+                unsubscribeTechnician();
+            }
+        };
+    }, [setCurrentUser, setIsLoadingAuth, setProjects, setActiveProjectId, setIsCurrentUserAdmin, setCurrentUserTechnician, addToast]);
+
+    // Effect for fetching global data like projects, templates, and all technicians
     useEffect(() => {
         if (!currentUser) {
             setProjects([]);
+            setProjectTemplates([]);
+            setTechnicians([]);
             return;
         }
 
@@ -90,11 +128,21 @@ export const AppInitializer = () => {
             console.error("Error fetching templates:", error);
         });
 
+        const techniciansQuery = query(collection(db, 'technicians'));
+        const unsubscribeTechnicians = onSnapshot(techniciansQuery, (snapshot) => {
+            const allTechnicians = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Technician));
+            setTechnicians(allTechnicians);
+        }, (error) => {
+            console.error("Error fetching technicians:", error);
+            addToast("Could not fetch technicians.", "error");
+        });
+
         return () => {
             unsubscribeProjects();
             unsubscribeTemplates();
+            unsubscribeTechnicians();
         };
-    }, [currentUser, setProjects, setProjectTemplates, addToast]);
+    }, [currentUser, setProjects, setProjectTemplates, setTechnicians, addToast]);
 
     // Effect for loading active project data into the store
     useEffect(() => {

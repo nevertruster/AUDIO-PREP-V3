@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import type {
-    Project, ProjectState, EventDetails, Equipment, Rack, DiagramState, Attachment, StagePlotState, Contact, ToastMessage, ToastType, Notification, ProjectTemplate, PresenceData, StaffMember, TimeLog, ChatMessage, Incident, TransportItem, ActivityLog
+    Project, ProjectState, EventDetails, Equipment, Rack, DiagramState, Attachment, StagePlotState, Contact, ToastMessage, ToastType, Notification, ProjectTemplate, PresenceData, StaffMember, TimeLog, ChatMessage, Incident, TransportItem, ActivityLog, Technician
 } from '../types';
 import { User } from 'firebase/auth';
 import { createNewProjectState } from '../appData';
@@ -31,6 +31,10 @@ interface AppState {
     presence: PresenceData[];
     grantedAccessProjects: Set<string>;
     isCurrentUserAdmin: boolean;
+    currentGlobalView: 'projects' | 'technicians';
+    technicians: Technician[];
+    currentUserTechnician: Technician | null;
+
 
     // Active Project Data
     eventData: EventDetails;
@@ -62,6 +66,9 @@ interface AppState {
     setPresence: (presence: PresenceData[]) => void;
     setGrantedAccessProjects: (projects: Set<string>) => void;
     setIsCurrentUserAdmin: (isAdmin: boolean) => void;
+    setCurrentGlobalView: (view: 'projects' | 'technicians') => void;
+    setTechnicians: (technicians: Technician[]) => void;
+    setCurrentUserTechnician: (technician: Technician | null) => void;
 
     // Active Project Actions
     setEventData: (updater: EventDetails | ((prev: EventDetails) => EventDetails)) => void;
@@ -101,6 +108,7 @@ interface AppState {
     addRack: (rack: Omit<Rack, 'id' | 'equipmentFront' | 'equipmentBack'>) => void;
     updateRack: (updatedRack: Rack) => void;
     deleteRack: (rackId: number) => void;
+    deleteTechnician: (userId: string) => Promise<void>;
     saveProjectAsTemplate: (templateName: string) => Promise<void>;
     updateMyPresence: (data: Partial<Omit<PresenceData, 'id'>>) => void;
     updateProjectAccessCode: (projectId: string, newCode: string) => Promise<void>;
@@ -119,6 +127,9 @@ const useStore = create<AppState>()(devtools((set, get) => ({
     presence: [],
     grantedAccessProjects: new Set(),
     isCurrentUserAdmin: false,
+    currentGlobalView: 'projects',
+    technicians: [],
+    currentUserTechnician: null,
 
     // Active Project Initial State
     eventData: {} as EventDetails,
@@ -159,6 +170,10 @@ const useStore = create<AppState>()(devtools((set, get) => ({
     setPresence: (presence) => set({ presence }),
     setGrantedAccessProjects: (projects) => set({ grantedAccessProjects: projects }),
     setIsCurrentUserAdmin: (isAdmin) => set({ isCurrentUserAdmin: isAdmin }),
+    setCurrentGlobalView: (view) => set({ currentGlobalView: view }),
+    setTechnicians: (technicians) => set({ technicians }),
+    setCurrentUserTechnician: (technician) => set({ currentUserTechnician: technician }),
+
 
     // Active Project Actions
     setEventData: (updater) => set(state => ({ eventData: typeof updater === 'function' ? updater(state.eventData) : updater })),
@@ -412,6 +427,20 @@ const useStore = create<AppState>()(devtools((set, get) => ({
         } catch (error) {
             console.error("Error updating access code:", error);
             addToast(`Could not update access code: ${error.message}`, "error");
+        }
+    },
+    deleteTechnician: async (userId: string) => {
+        const { addToast, isCurrentUserAdmin } = get();
+        if (!isCurrentUserAdmin) {
+            addToast("Only admins can delete technician profiles.", "error");
+            return;
+        }
+        try {
+            await deleteDoc(doc(db, 'technicians', userId));
+            addToast('Technician profile deleted successfully.', 'info');
+        } catch (error) {
+            console.error("Error deleting technician profile:", error);
+            addToast("Could not delete technician profile.", "error");
         }
     },
 })));

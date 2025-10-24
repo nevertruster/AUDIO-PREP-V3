@@ -22,7 +22,7 @@ const LogoutIcon = () => (
 
 
 const ProjectsView: React.FC = () => {
-    const { projects, selectProject, createProject, deleteProject, archiveProject, unarchiveProject, recoverProject, currentUser, projectTemplates, pendingProjectAccess, setPendingProjectAccess, addToast, setGrantedAccessProjects, deletedProjects } = useStore();
+    const { projects, selectProject, createProject, deleteProject, archiveProject, unarchiveProject, recoverProject, currentUser, projectTemplates, pendingProjectAccess, setPendingProjectAccess, addToast, setGrantedAccessProjects, deletedProjects, setCurrentGlobalView } = useStore();
     const [projectToDelete, setProjectToDelete] = useState<string | null>(null);
     const [isCreateModalOpen, setCreateModalOpen] = useState(false);
     const [accessCodeInput, setAccessCodeInput] = useState('');
@@ -74,6 +74,7 @@ const ProjectsView: React.FC = () => {
                 </button>
                 <Logo className="h-48 w-auto mx-auto" />
                 <h1 className="text-4xl font-bold mt-4 text-primary">Collaborative Projects</h1>
+                {isCurrentUserAdmin && <Button onClick={() => setCurrentGlobalView('technicians')}>Technician Database</Button>}
                 <p className="text-secondary mt-2">All projects are visible to everyone. Jump in and collaborate!</p>
             </header>
 

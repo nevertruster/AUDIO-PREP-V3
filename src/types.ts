@@ -14,7 +14,8 @@ export type ViewType =
   | 'personnel'
   | 'incidents'
   | 'transport'
-  | 'admin_log';
+  | 'admin_log'
+  | 'technicians';
 
 // For AppContext.tsx and others
 export interface Project {
@@ -26,6 +27,22 @@ export interface Project {
   isArchived?: boolean;
   archivedAt?: number;
   data: ProjectState;
+}
+
+export interface Technician {
+  id: string; // Corresponds to user UID
+  firstName: string;
+  lastName: string;
+  dob: string; // Date of birth
+  dni: string;
+  city: string;
+  phoneNumber: string;
+  heightCertification: boolean;
+  drivingLicense: boolean;
+  forkliftLicense: boolean;
+  liftLicense: boolean;
+  willingToDrive: boolean;
+  email: string;
 }
 
 export interface Incident {
