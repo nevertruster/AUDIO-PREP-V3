@@ -4,7 +4,7 @@ import Card from '../common/Card';
 import Button from '../common/Button';
 import Modal from '../common/Modal';
 import Input from '../common/Input';
-import { useAppContext } from '../../contexts/AppContext';
+import useStore from '../../store/useStore';
 import EmptyState from '../common/EmptyState';
 import ConfirmationModal from '../common/ConfirmationModal';
 
@@ -15,14 +15,14 @@ const AttachmentIconSVG = () => (
 );
 
 const AttachmentsView: React.FC = () => {
-    const { attachments, setAttachments } = useAppContext();
+    const { attachments, setAttachments } = useStore();
     const [isModalOpen, setModalOpen] = useState(false);
     const [formData, setFormData] = useState({ name: '', url: '' });
     const [attachmentToDelete, setAttachmentToDelete] = useState<Attachment | null>(null);
 
     const handleAdd = () => {
         if(formData.name && formData.url) {
-            setAttachments([...attachments, { ...formData, id: Date.now() }]);
+            setAttachments(prev => [...prev, { ...formData, id: Date.now() }]);
             setModalOpen(false);
             setFormData({ name: '', url: '' });
         }

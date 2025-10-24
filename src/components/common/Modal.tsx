@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import ReactDOM from 'react-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 
 interface ModalProps {
   isOpen: boolean;
@@ -66,23 +67,33 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
     if (!isOpen) return null;
 
     return ReactDOM.createPortal(
-        <div 
-            className="fixed inset-0 bg-black bg-opacity-70 z-50 flex justify-center items-start p-8 overflow-y-auto"
-            onClick={onClose}
-        >
-            <div 
-                ref={modalRef}
-                className="bg-component rounded-lg shadow-xl w-full max-w-lg p-6 relative mt-16"
-                onClick={e => e.stopPropagation()}
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="modal-title"
-            >
-                <h3 id="modal-title" className="text-xl font-bold mb-4 text-primary">{title}</h3>
-                <button onClick={onClose} className="absolute top-3 right-3 text-secondary hover:text-primary text-2xl" aria-label="Close modal">&times;</button>
-                {children}
-            </div>
-        </div>,
+        <AnimatePresence>
+            {isOpen && (
+                <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="fixed inset-0 bg-black bg-opacity-70 z-50 flex justify-center items-start p-8 overflow-y-auto"
+                    onClick={onClose}
+                >
+                    <motion.div
+                        initial={{ y: -50, opacity: 0 }}
+                        animate={{ y: 0, opacity: 1 }}
+                        exit={{ y: 50, opacity: 0 }}
+                        ref={modalRef}
+                        className="bg-component rounded-lg shadow-xl w-full max-w-lg p-6 relative mt-16"
+                        onClick={e => e.stopPropagation()}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="modal-title"
+                    >
+                        <h3 id="modal-title" className="text-xl font-bold mb-4 text-primary">{title}</h3>
+                        <button onClick={onClose} className="absolute top-3 right-3 text-secondary hover:text-primary text-2xl" aria-label="Close modal">&times;</button>
+                        {children}
+                    </motion.div>
+                </motion.div>
+            )}
+        </AnimatePresence>,
         document.body
     );
 };

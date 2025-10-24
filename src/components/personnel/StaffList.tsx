@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useAppContext } from '../../contexts/AppContext';
+import useStore from '../../store/useStore';
 import type { StaffMember } from '../../types';
 import Button from '../common/Button';
 import AddStaffModal from './AddStaffModal';
@@ -9,38 +9,43 @@ const teamLeadColor = '#3b82f6';
 const getNextColor = (staffCount: number) => staffColors[staffCount % staffColors.length];
 
 const StaffList: React.FC = () => {
-  const { staff, setStaff, eventData } = useAppContext();
+  const { staff, setStaff, eventData } = useStore();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Automatically add/update the team lead in the staff list
   useEffect(() => {
     if (eventData.teamLead) {
-      const teamLeadInStaff = staff.find(s => s.role === 'Team Lead');
-      if (!teamLeadInStaff || teamLeadInStaff.name !== eventData.teamLead) {
-        const otherStaff = staff.filter(s => s.role !== 'Team Lead');
-        const newTeamLead: StaffMember = {
-          id: 'team-lead', // Special ID for the team lead
-          name: eventData.teamLead,
-          role: 'Team Lead',
-          color: teamLeadColor, // Assign a consistent color for the lead
-        };
-        setStaff([newTeamLead, ...otherStaff]);
-      }
+        setStaff(prevStaff => {
+            const teamLeadInStaff = prevStaff.find(s => s.role === 'Team Lead');
+            if (!teamLeadInStaff || teamLeadInStaff.name !== eventData.teamLead) {
+                const otherStaff = prevStaff.filter(s => s.role !== 'Team Lead');
+                const newTeamLead: StaffMember = {
+                    id: 'team-lead',
+                    name: eventData.teamLead,
+                    role: 'Team Lead',
+                    color: teamLeadColor,
+                };
+                return [newTeamLead, ...otherStaff];
+            }
+            return prevStaff;
+        });
     }
-  }, [eventData.teamLead, staff, setStaff]);
+  }, [eventData.teamLead, setStaff]);
 
   const addStaffMember = (name: string, role: string) => {
-    const newStaffer: StaffMember = {
-        id: Date.now().toString(),
-        name,
-        role,
-        color: getNextColor(staff.filter(s => s.role !== 'Team Lead').length),
-    };
-    setStaff([...staff, newStaffer]);
+    setStaff(prevStaff => {
+        const newStaffer: StaffMember = {
+            id: Date.now().toString(),
+            name,
+            role,
+            color: getNextColor(prevStaff.filter(s => s.role !== 'Team Lead').length),
+        };
+        return [...prevStaff, newStaffer];
+    });
   };
 
   const removeStaffMember = (staffId: string) => {
-    setStaff(staff.filter(s => s.id !== staffId));
+    setStaff(prev => prev.filter(s => s.id !== staffId));
   };
 
   return (

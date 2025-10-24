@@ -1,4 +1,5 @@
 import type { User } from 'firebase/auth';
+import { HistoryState } from './hooks/useHistoryState';
 
 // For App.tsx
 export type ViewType =
@@ -11,7 +12,9 @@ export type ViewType =
   | 'summary'
   | 'save_export'
   | 'personnel'
-  | 'incidents';
+  | 'incidents'
+  | 'transport'
+  | 'admin_log';
 
 // For AppContext.tsx and others
 export interface Project {
@@ -31,6 +34,24 @@ export interface Incident {
   images: string[]; // Array of base64 data URLs
 }
 
+export type TransportType = 'FURGO' | 'CARROZADO' | 'CAMION 4M' | 'CAMION 6M' | 'CAMION 9M' | 'TRAILER' | 'FASTVAN';
+
+export interface TransportItem {
+  id: number;
+  type: TransportType;
+  loadingTime: string;
+  unloadingOrder: string;
+  licensePlate: string;
+}
+
+export interface ActivityLog {
+  id: string;
+  timestamp: number;
+  userId: string;
+  userEmail: string;
+  action: string;
+}
+
 export interface ProjectState {
   eventData: EventDetails;
   equipment: Equipment;
@@ -43,23 +64,27 @@ export interface ProjectState {
   timeLogs: TimeLog[];
   chatMessages: ChatMessage[];
   notifications: Notification[];
-  accessCode?: string;
   incidents: Incident[];
+  transport: TransportItem[];
+  transportObservations: string;
+  activityLog: ActivityLog[];
 }
 
 export interface AppContextType {
     // Auth State
     currentUser: User | null;
     isLoadingAuth: boolean;
+    isCurrentUserAdmin: boolean;
 
     // Project Management
     projects: Project[];
     activeProjectId: string | null;
     selectProject: (projectId: string) => void;
     deselectProject: () => void;
-    createProject: () => void;
+    createProject: (template?: ProjectTemplate) => void;
     deleteProject: (projectId: string) => void;
     archiveProject: (projectId: string) => void;
+    unarchiveProject: (projectId: string) => void;
     updateProjectAccessCode: (projectId: string, newCode: string) => Promise<void>;
     grantedAccessProjects: Set<string>;
     setGrantedAccessProjects: React.Dispatch<React.SetStateAction<Set<string>>>;
@@ -69,7 +94,7 @@ export interface AppContextType {
     setEventData: (updater: React.SetStateAction<EventDetails>) => void;
     equipment: Equipment;
     setEquipment: (updater: React.SetStateAction<Equipment>) => void;
-    diagramHistory: any; // Using any to avoid complex type issues with HistoryState
+    diagramHistory: HistoryState<DiagramState>;
     racks: Rack[];
     setRacks: (updater: React.SetStateAction<Rack[]>) => void;
     addRack: (rack: Omit<Rack, 'id' | 'equipmentFront' | 'equipmentBack'>) => void;
@@ -77,7 +102,7 @@ export interface AppContextType {
     deleteRack: (rackId: number) => void;
     attachments: Attachment[];
     setAttachments: (updater: React.SetStateAction<Attachment[]>) => void;
-    stageplotHistory: any; // Using any to avoid complex type issues with HistoryState
+    stageplotHistory: HistoryState<StagePlotState>;
     contacts: Contact[];
     setContacts: (updater: React.SetStateAction<Contact[]>) => void;
     staff: StaffMember[];
@@ -88,6 +113,12 @@ export interface AppContextType {
     setChatMessages: (updater: React.SetStateAction<ChatMessage[]>) => void;
     incidents: Incident[];
     setIncidents: (updater: React.SetStateAction<Incident[]>) => void;
+    transport: TransportItem[];
+    setTransport: (updater: React.SetStateAction<TransportItem[]>) => void;
+    transportObservations: string;
+    setTransportObservations: (updater: React.SetStateAction<string>) => void;
+    activityLog: ActivityLog[];
+    setActivityLog: (updater: React.SetStateAction<ActivityLog[]>) => void;
     
     // UI State
     theme: 'light' | 'dark';
@@ -113,6 +144,8 @@ export interface EventDetails {
   prepDate: string;
   loadInDate: string;
   showDate: string;
+  eventStartDate: string;
+  eventEndDate: string;
 }
 
 export interface StaffMember {
@@ -301,3 +334,33 @@ export interface PresenceData {
   cursor?: { x: number; y: number };
   lastSeen: number;
 }
+
+export interface PdfExportOptions {
+    details: boolean;
+    equipment: boolean;
+    racks: boolean;
+    stageplot: boolean;
+    channels: boolean;
+    diagram: boolean;
+    contacts: boolean;
+}
+
+export interface Visuals {
+    racks: { name: string; image: string }[];
+    stagePlots: { name: string; image: string }[];
+    diagram: string | null;
+}
+
+// Type guard to check if an object is of type Units
+export const isUnits = (units: any): units is Units => {
+  return (
+    typeof units === 'object' &&
+    units !== null &&
+    'pa' in units &&
+    'foh' in units &&
+    'mon' in units &&
+    'esc' in units &&
+    'rec' in units &&
+    'rf' in units
+  );
+};

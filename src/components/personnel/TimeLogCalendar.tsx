@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useAppContext } from '../../contexts/AppContext';
+import useStore from '../../store/useStore';
 import type { TimeLog } from '../../types';
 import Button from '../common/Button';
 import TimeLogModal from './TimeLogModal';
@@ -7,7 +7,7 @@ import TimeLogModal from './TimeLogModal';
 const staffColors = ['#3b82f6', '#10b981', '#f97316', '#ec4899', '#8b5cf6', '#ef4444', '#f59e0b', '#6b7280'];
 
 const TimeLogCalendar: React.FC = () => {
-    const { timeLogs, setTimeLogs, staff, eventData } = useAppContext();
+    const { timeLogs, setTimeLogs, staff, eventData } = useStore();
     const [currentDate, setCurrentDate] = useState(new Date());
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedDate, setSelectedDate] = useState('');
@@ -29,16 +29,18 @@ const TimeLogCalendar: React.FC = () => {
     };
 
     const handleSaveLogs = (logsForDay: { staffId: string; hours: number }[]) => {
-        const otherLogs = timeLogs.filter(log => log.date !== selectedDate);
-        const newLogs: TimeLog[] = logsForDay
-            .filter(l => l.hours > 0)
-            .map(l => ({
-                id: `${selectedDate}-${l.staffId}`,
-                date: selectedDate,
-                staffId: l.staffId,
-                hours: l.hours,
-            }));
-        setTimeLogs([...otherLogs, ...newLogs]);
+        setTimeLogs(prevTimeLogs => {
+            const otherLogs = prevTimeLogs.filter(log => log.date !== selectedDate);
+            const newLogs: TimeLog[] = logsForDay
+                .filter(l => l.hours > 0)
+                .map(l => ({
+                    id: `${selectedDate}-${l.staffId}`,
+                    date: selectedDate,
+                    staffId: l.staffId,
+                    hours: l.hours,
+                }));
+            return [...otherLogs, ...newLogs];
+        });
     };
 
     const renderCalendarGrid = () => {
@@ -50,6 +52,7 @@ const TimeLogCalendar: React.FC = () => {
             prep: 'rgba(245, 158, 11, 0.2)', // amber-400
             loadIn: 'rgba(59, 130, 246, 0.2)', // blue-500
             show: 'rgba(236, 72, 153, 0.2)', // pink-500
+            event: 'rgba(22, 163, 74, 0.2)', // green-600
         };
 
         return totalSlots.map((day, index) => {
@@ -62,6 +65,14 @@ const TimeLogCalendar: React.FC = () => {
             const staffWithHours = staff.filter(s => logsForDay.some(l => l.staffId === s.id));
 
             let dayBgColor = 'transparent';
+            const currentDateObj = new Date(dateStr);
+            const eventStartDate = eventData.eventStartDate ? new Date(eventData.eventStartDate) : null;
+            const eventEndDate = eventData.eventEndDate ? new Date(eventData.eventEndDate) : null;
+
+            if (eventStartDate && eventEndDate && currentDateObj >= eventStartDate && currentDateObj <= eventEndDate) {
+                dayBgColor = specialDateColors.event;
+            }
+
             if (dateStr === eventData.prepDate) dayBgColor = specialDateColors.prep;
             else if (dateStr === eventData.loadInDate) dayBgColor = specialDateColors.loadIn;
             else if (dateStr === eventData.showDate) dayBgColor = specialDateColors.show;

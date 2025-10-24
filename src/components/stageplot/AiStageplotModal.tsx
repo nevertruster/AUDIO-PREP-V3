@@ -67,7 +67,6 @@ const AiStageplotModal: React.FC<AiStageplotModalProps> = ({ isOpen, onClose, on
     }, [isOpen]);
 
     return (
-        // FIX: Pass title prop to Modal and remove redundant h3 from children.
         <Modal isOpen={isOpen} onClose={onClose} title="✨ Generate Stageplot with AI">
             <p className="text-secondary mb-4 text-sm">Paste your text-based input list below. The AI will parse it to create a full channel list, subboxes, and a basic stage layout.</p>
             

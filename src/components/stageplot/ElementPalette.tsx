@@ -76,15 +76,12 @@ const paletteItems = [
     { type: 'divider' },
     { label: 'Square', icon: <SquareIcon />, preset: { type: 'rect', label: 'Square', width: PIXELS_PER_METER, height: PIXELS_PER_METER, color: '#6b7280' } },
     { label: 'Circle', icon: <CircleIcon />, preset: { type: 'circle', label: 'Circle', width: PIXELS_PER_METER, height: PIXELS_PER_METER, color: '#6b7280' } },
-// FIX: Add 'as const' to ensure TypeScript infers the narrowest possible types for the preset objects, making their 'type' property compatible with StagePlotElementType.
 ] as const;
 
 const ElementPalette: React.FC<ElementPaletteProps> = ({ onAddElement }) => {
     return (
         <div className="w-24 bg-inner-component p-2 rounded-lg flex flex-col items-center space-y-2">
             {paletteItems.map((item, index) => 
-                // FIX: Use a type guard ('in' operator) to correctly differentiate the divider object.
-                // This allows TypeScript to correctly narrow the type of 'item' in each branch of the ternary expression, resolving property access errors.
                 !('label' in item) ? 
                 <div key={index} className="w-full h-px bg-border-medium my-2"></div> : 
                 <PaletteItem key={item.label} icon={item.icon} label={item.label} onClick={() => onAddElement(item.preset)} />

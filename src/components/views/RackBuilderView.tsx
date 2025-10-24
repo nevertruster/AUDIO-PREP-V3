@@ -5,7 +5,7 @@ import Button from '../common/Button';
 import Modal from '../common/Modal';
 import Input from '../common/Input';
 import Rack from '../rack/Rack';
-import { useAppContext } from '../../contexts/AppContext';
+import useStore from '../../store/useStore';
 import EmptyState from '../common/EmptyState';
 
 const RackIconSVG = () => (
@@ -16,7 +16,7 @@ const RackIconSVG = () => (
 
 
 const RackBuilderView: React.FC = () => {
-    const { racks, addRack, updateRack, deleteRack } = useAppContext();
+    const { racks, addRack, updateRack, deleteRack } = useStore();
     const [isRackModalOpen, setRackModalOpen] = useState(false);
     
     return (

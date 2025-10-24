@@ -1,7 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { EquipmentItem, Units } from '../../types';
+import { isUnits } from '../../types';
 import Card from '../common/Card';
-import { useAppContext } from '../../contexts/AppContext';
+import useStore from '../../store/useStore';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
 
 interface SubCategoryProps {
   mainCat: string;
@@ -19,10 +24,8 @@ const SubCategory: React.FC<SubCategoryProps> = ({ mainCat, subCatName, items, h
             <h3 className="text-lg font-semibold text-primary border-b border-gray-200 pb-2 mb-4">{subCatName}</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
                 {items.map(item => {
-                    if (isCableCategory(mainCat) && typeof item.units === 'object') {
-                        // FIX: Explicitly cast item.units to Units to resolve reduce type error.
-                        // FIX: Added explicit types to reducer callback to fix operator error.
-                        const total = Object.values(item.units as Units).reduce((sum: number, val: number) => sum + val, 0);
+                    if (isCableCategory(mainCat) && isUnits(item.units)) {
+                        const total = Object.values(item.units).reduce((sum, val) => sum + val, 0);
                         return (
                             <div key={item.id} className="bg-inner-component p-3 rounded-lg">
                                 <label className="block text-md text-primary mb-2">{item.name}</label>
@@ -30,7 +33,7 @@ const SubCategory: React.FC<SubCategoryProps> = ({ mainCat, subCatName, items, h
                                     {['PA', 'FOH', 'MON', 'ESC', 'REC', 'RF'].map(unitType => (
                                         <div key={unitType}>
                                             <label htmlFor={`item-${item.id}-${unitType}`} className="block text-xs text-secondary capitalize">{unitType}</label>
-                                            <input id={`item-${item.id}-${unitType}`} type="number" min="0" value={(item.units as Units)[unitType.toLowerCase()] || ''} onChange={(e) => handleCableUnitChange(mainCat, subCatName, item.id, unitType, e.target.value)} className="w-full input-field text-sm p-1" />
+                                            <input id={`item-${item.id}-${unitType}`} type="number" min="0" value={item.units[unitType.toLowerCase()] || ''} onChange={(e) => handleCableUnitChange(mainCat, subCatName, item.id, unitType, e.target.value)} className="w-full input-field text-sm p-1" />
                                         </div>
                                     ))}
                                 </div>
@@ -51,7 +54,7 @@ const SubCategory: React.FC<SubCategoryProps> = ({ mainCat, subCatName, items, h
 };
 
 const EquipmentView: React.FC = () => {
-    const { equipment, setEquipment } = useAppContext();
+    const { equipment, setEquipment } = useStore();
 
     if (Object.keys(equipment).length === 0) {
         return <Card><h2 className="text-2xl font-bold mb-4 neon-accent">Equipment Inventory</h2><p>Loading data...</p></Card>;
@@ -67,29 +70,38 @@ const EquipmentView: React.FC = () => {
     }, [activeMainTab]);
 
     const handleUnitChange = (mainCategory: string, subCategory: string, itemId: number, newUnits: string) => {
-        setEquipment(prevEquipment => {
-            const updatedEquipment = { ...prevEquipment };
-            const itemIndex = updatedEquipment[mainCategory][subCategory].findIndex(item => item.id === itemId);
-            if (itemIndex > -1) {
-                updatedEquipment[mainCategory][subCategory][itemIndex].units = parseInt(newUnits, 10) || 0;
-            }
-            return updatedEquipment;
-        });
+        setEquipment(prevEquipment => ({
+            ...prevEquipment,
+            [mainCategory]: {
+                ...prevEquipment[mainCategory],
+                [subCategory]: prevEquipment[mainCategory][subCategory].map(item =>
+                    item.id === itemId
+                        ? { ...item, units: parseInt(newUnits, 10) || 0 }
+                        : item
+                ),
+            },
+        }));
     };
 
     const handleCableUnitChange = (mainCategory: string, subCategory: string, itemId: number, unitType: string, newUnits: string) => {
-        setEquipment(prevEquipment => {
-            const updatedEquipment = { ...prevEquipment };
-            const itemIndex = updatedEquipment[mainCategory][subCategory].findIndex(item => item.id === itemId);
-            if (itemIndex > -1 && typeof updatedEquipment[mainCategory][subCategory][itemIndex].units === 'object') {
-                const newUnitValues = {
-                    ...updatedEquipment[mainCategory][subCategory][itemIndex].units as Units,
-                    [unitType.toLowerCase()]: parseInt(newUnits, 10) || 0
-                };
-                updatedEquipment[mainCategory][subCategory][itemIndex].units = newUnitValues;
-            }
-            return updatedEquipment;
-        });
+        setEquipment(prevEquipment => ({
+            ...prevEquipment,
+            [mainCategory]: {
+                ...prevEquipment[mainCategory],
+                [subCategory]: prevEquipment[mainCategory][subCategory].map(item => {
+                    if (item.id === itemId && isUnits(item.units)) {
+                        return {
+                            ...item,
+                            units: {
+                                ...item.units,
+                                [unitType.toLowerCase()]: parseInt(newUnits, 10) || 0,
+                            },
+                        };
+                    }
+                    return item;
+                }),
+            },
+        }));
     };
     
     const subCategoriesForCurrentTab = Object.keys(equipment[activeMainTab]);

@@ -1,9 +1,8 @@
-import React from 'react';
-import { useAppContext } from '../../contexts/AppContext';
+import useStore from '../../store/useStore';
 import Toast from './Toast';
 
 const ToastContainer: React.FC = () => {
-    const { toasts, addToast } = useAppContext();
+    const { toasts } = useStore();
 
     return (
         <div 

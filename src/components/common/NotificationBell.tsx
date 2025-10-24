@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useAppContext } from '../../contexts/AppContext';
+import useStore from '../../store/useStore';
 import type { Notification } from '../../types';
 
 const NotificationIcon = () => (
@@ -9,7 +9,7 @@ const NotificationIcon = () => (
 );
 
 const NotificationBell: React.FC = () => {
-    const { notifications, markNotificationAsRead } = useAppContext();
+    const { notifications, markNotificationAsRead, clearAllNotifications } = useStore();
     const [isOpen, setIsOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -30,16 +30,19 @@ const NotificationBell: React.FC = () => {
             <button onClick={() => setIsOpen(!isOpen)} className="relative p-2 rounded-full text-secondary hover:bg-accent hover:text-white transition-colors">
                 <NotificationIcon />
                 {unreadCount > 0 && (
-                    <span className="absolute top-0 right-0 block h-5 w-5 rounded-full bg-red-500 text-white text-xs flex items-center justify-center">
+                    <span className="absolute top-0 right-0 block h-5 w-5 rounded-full bg-red-500 text-white text-xs flex items-center justify-center animate-bounce-once" style={{ animation: 'bounce 1s infinite' }}>
                         {unreadCount}
                     </span>
                 )}
             </button>
 
             {isOpen && (
-                <div className="absolute right-0 mt-2 w-80 bg-component rounded-lg shadow-lg border border-component z-50">
-                    <div className="p-3 font-bold text-primary border-b border-component">
-                        Notifications
+                <div className="absolute right-0 mt-2 w-80 max-w-xs sm:max-w-sm bg-component rounded-lg shadow-lg border border-component z-50 origin-top-right animate-fade-in-down">
+                    <div className="flex justify-between items-center p-3 border-b border-component">
+                        <h3 className="font-bold text-primary">Notifications</h3>
+                        {notifications.length > 0 && (
+                            <button onClick={clearAllNotifications} className="text-xs text-accent hover:underline">Clear All</button>
+                        )}
                     </div>
                     <div className="max-h-96 overflow-y-auto">
                         {notifications.length === 0 ? (
@@ -49,7 +52,7 @@ const NotificationBell: React.FC = () => {
                                 <div
                                     key={notification.id}
                                     onClick={() => markNotificationAsRead(notification.id)}
-                                    className={`p-3 border-b border-component last:border-b-0 hover:bg-inner-component cursor-pointer ${!notification.read ? 'font-bold' : 'text-secondary'}`}
+                                    className={`p-3 border-b border-component last:border-b-0 hover:bg-inner-component cursor-pointer transition-colors ${!notification.read ? 'font-bold bg-blue-50/10' : 'text-secondary'}`}
                                 >
                                     <p className="text-sm">{notification.message}</p>
                                     <p className="text-xs text-secondary mt-1">{new Date(notification.timestamp).toLocaleString()}</p>

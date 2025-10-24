@@ -1,7 +1,7 @@
 
 import React, { useState, useCallback, memo } from 'react';
-import { useAppContext } from '../../contexts/AppContext';
-import type { Units } from '../../types';
+import useStore from '../../store/useStore';
+import { isUnits } from '../../types';
 import Card from '../common/Card';
 import Input from '../common/Input';
 import ContactsCard from '../dashboard/ContactsCard';
@@ -9,7 +9,7 @@ import LocationCard from '../dashboard/LocationCard';
 import AccessCodeCard from '../dashboard/AccessCodeCard';
 
 const EventDetailsCard: React.FC = () => {
-    const { eventData, setEventData } = useAppContext();
+    const { eventData, setEventData } = useStore();
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setEventData(prev => ({...prev, [e.target.name]: e.target.value}));
@@ -27,13 +27,15 @@ const EventDetailsCard: React.FC = () => {
                 <Input label="Prep Date" name="prepDate" type="date" value={eventData.prepDate} onChange={handleChange} />
                 <Input label="Load-in Date" name="loadInDate" type="date" value={eventData.loadInDate} onChange={handleChange} />
                 <Input label="Show Date" name="showDate" type="date" value={eventData.showDate} onChange={handleChange} />
+                <Input label="Event Start Date" name="eventStartDate" type="date" value={eventData.eventStartDate || ''} onChange={handleChange} />
+                <Input label="Event End Date" name="eventEndDate" type="date" value={eventData.eventEndDate || ''} onChange={handleChange} />
             </div>
         </Card>
     );
 };
 
 const EquipmentSummary: React.FC = () => {
-    const { equipment } = useAppContext();
+    const { equipment } = useStore();
     const totalItems = Object.values(equipment).reduce((total, mainCat) => 
         total + Object.values(mainCat).reduce((subTotal, items) => subTotal + items.length, 0), 0);
 
@@ -41,11 +43,10 @@ const EquipmentSummary: React.FC = () => {
         .flatMap(mainCat => Object.values(mainCat))
         .flat()
         .filter(item => {
-            if (typeof item.units === 'number') {
+            if (isUnits(item.units)) {
+                return Object.values(item.units).some(u => u > 0);
+            } else if (typeof item.units === 'number') {
                 return item.units > 0;
-            } else if (typeof item.units === 'object' && item.units !== null) {
-                // FIX: Add type annotation for 'u' to resolve type error.
-                return Object.values(item.units as Units).some((u: number) => u > 0);
             }
             return false;
         }).length;
@@ -72,7 +73,7 @@ const EquipmentSummary: React.FC = () => {
 };
 
 const AttachmentsList: React.FC = () => {
-    const { attachments } = useAppContext();
+    const { attachments } = useStore();
     return (
         <Card>
             <h2 className="text-xl font-bold mb-4 text-primary">Attachments</h2>
@@ -92,7 +93,7 @@ const AttachmentsList: React.FC = () => {
 
 
 const DashboardView: React.FC = () => {
-    const { racks, eventData } = useAppContext();
+    const { racks, eventData } = useStore();
 
     return (
         <div className="space-y-8">

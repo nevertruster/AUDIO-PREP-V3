@@ -4,15 +4,10 @@ import type { StagePlotElement } from '../../types';
 // --- NEW IMPROVED SVG Shape Components ---
 const Wedge: React.FC<{ el: StagePlotElement }> = ({ el }) => (
     <g>
-        <defs>
-            <pattern id={`grille-${el.id}`} patternUnits="userSpaceOnUse" width="6" height="6">
-                <circle cx="3" cy="3" r="1" fill="rgba(0,0,0,0.4)" />
-            </pattern>
-        </defs>
         {/* Main Body */}
         <polygon points={`${el.width * 0.1},${el.height} ${el.width * 0.9},${el.height} ${el.width},${el.height * 0.1} 0,${el.height * 0.1}`} fill={el.color} />
         {/* Grille */}
-        <polygon points={`${el.width * 0.15},${el.height * 0.9} ${el.width * 0.85},${el.height * 0.9} ${el.width * 0.95},${el.height * 0.2} ${el.width * 0.05},${el.height * 0.2}`} fill={`url(#grille-${el.id})`} />
+        <polygon points={`${el.width * 0.15},${el.height * 0.9} ${el.width * 0.85},${el.height * 0.9} ${el.width * 0.95},${el.height * 0.2} ${el.width * 0.05},${el.height * 0.2}`} fill="rgba(0,0,0,0.2)" />
         {/* Grille Highlight */}
         <polygon points={`${el.width * 0.15},${el.height * 0.9} ${el.width * 0.85},${el.height * 0.9} ${el.width * 0.95},${el.height * 0.2} ${el.width * 0.05},${el.height * 0.2}`} fill="rgba(255,255,255,0.05)" />
     </g>
@@ -20,15 +15,10 @@ const Wedge: React.FC<{ el: StagePlotElement }> = ({ el }) => (
 
 const Amp: React.FC<{ el: StagePlotElement }> = ({ el }) => (
     <g>
-        <defs>
-            <pattern id={`amp-grille-${el.id}`} patternUnits="userSpaceOnUse" width="8" height="8">
-                 <path d="M0 0L8 8ZM8 0L0 8Z" stroke="rgba(0,0,0,0.3)" strokeWidth="1"/>
-            </pattern>
-        </defs>
         {/* Body */}
         <rect width={el.width} height={el.height} fill={el.color} rx="5" />
         {/* Grille */}
-        <rect x={el.width * 0.05} y={el.height * 0.25} width={el.width * 0.9} height={el.height * 0.7} fill={`url(#amp-grille-${el.id})`} />
+        <rect x={el.width * 0.05} y={el.height * 0.25} width={el.width * 0.9} height={el.height * 0.7} fill="rgba(0,0,0,0.2)" />
         {/* Control Panel */}
         <rect x={el.width * 0.05} y={el.height * 0.05} width={el.width * 0.9} height={el.height * 0.15} fill="rgba(0,0,0,0.2)" rx="2" />
         {/* Knobs */}

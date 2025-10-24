@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useAppContext } from '../../contexts/AppContext';
+import useStore from '../../store/useStore';
 import type { Contact } from '../../types';
 import Card from '../common/Card';
 import Button from '../common/Button';
@@ -71,7 +71,7 @@ const ContactModal: React.FC<{
 
 
 const ContactsCard: React.FC = () => {
-    const { contacts, setContacts } = useAppContext();
+    const { contacts, setContacts } = useStore();
     const [isModalOpen, setModalOpen] = useState(false);
     const [editingContact, setEditingContact] = useState<Partial<Contact> | null>(null);
     const [isConfirmOpen, setConfirmOpen] = useState(false);
@@ -80,10 +80,10 @@ const ContactsCard: React.FC = () => {
     const handleSave = (contact: Omit<Contact, 'id'> & { id?: number }) => {
         if (contact.id) {
             // Update existing
-            setContacts(contacts.map(c => c.id === contact.id ? { ...c, ...contact } : c));
+            setContacts(prev => prev.map(c => c.id === contact.id ? { ...c, ...contact } as Contact : c));
         } else {
             // Add new
-            setContacts([...contacts, { ...contact, id: Date.now() } as Contact]);
+            setContacts(prev => [...prev, { ...contact, id: Date.now() } as Contact]);
         }
     };
     
@@ -94,7 +94,7 @@ const ContactsCard: React.FC = () => {
 
     const handleConfirmDelete = () => {
         if (contactToDelete) {
-            setContacts(contacts.filter(c => c.id !== contactToDelete.id));
+            setContacts(prev => prev.filter(c => c.id !== contactToDelete.id));
         }
         setConfirmOpen(false);
         setContactToDelete(null);

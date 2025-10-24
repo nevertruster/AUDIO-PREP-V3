@@ -1,9 +1,10 @@
 
 import React, { useState } from 'react';
-import type { ProjectState, Units, RackEquipmentItem, BandStagePlot, DiagramShape } from '../../types';
+import type { ProjectState, Units, RackEquipmentItem, BandStagePlot, DiagramShape, PdfExportOptions, Visuals } from '../../types';
 import Card from '../common/Card';
 import Button from '../common/Button';
-import { useAppContext } from '../../contexts/AppContext';
+import html2canvas from 'html2canvas';
+import useStore from '../../store/useStore';
 import ConfirmationModal from '../common/ConfirmationModal';
 import Input from '../common/Input';
 import Modal from '../common/Modal';
@@ -23,7 +24,7 @@ const SaveExportView: React.FC = () => {
           projects, activeProjectId, deleteProject,
           setEventData, setEquipment, setRacks, setAttachments, setContacts, diagramHistory, stageplotHistory,
           addToast, saveProjectAsTemplate
-        } = useAppContext();  
+        } = useStore();  
   const activeProject = projects.find(p => p.id === activeProjectId);
 
   const [file, setFile] = useState<File | null>(null);
@@ -55,9 +56,11 @@ const SaveExportView: React.FC = () => {
     addToast('Project backup downloaded!', 'success');
   };
 
-  const handleGenerateReport = () => {
+  const handleGenerateReport = async () => {
     if (!activeProject) return;
     const { eventData, equipment, racks, stageplotState, diagramState, contacts } = activeProject.data;
+
+    addToast('Generating PDF... This may take a moment.', 'info');
 
     const getContrastingTextColor = (hex: string): string => {
         if (hex.startsWith('#')) hex = hex.slice(1);
@@ -68,39 +71,45 @@ const SaveExportView: React.FC = () => {
         return yiq >= 140 ? '#111827' : '#FFFFFF';
     };
 
-    let reportHtml = `<html><head><title>Concert Report: ${eventData.name}</title><style>
-        @import url('https://rsms.me/inter/inter.css');
-        body { font-family: 'Inter', sans-serif; line-height: 1.6; color: #333; margin: 0; }
-        @page { size: A4 portrait; margin: 20mm; }
-        .page { page-break-before: always; padding-top: 20mm; }
-        .page:first-of-type { page-break-before: avoid; }
-        h1, h2, h3, h4 { color: #2E3440; padding-bottom: 5px; margin-top: 0; }
-        h1 { font-size: 28px; text-align: center; border-bottom: 2px solid #81A1C1; margin-bottom: 1rem; }
-        h2 { font-size: 22px; margin-top: 25px; border-bottom: 1px solid #E5E7EB; }
-        h3 { font-size: 16px; margin-top: 20px; }
-        h4 { font-size: 12px; margin-top: 15px; font-style: italic; color: #4C566A; }
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 9px; page-break-inside: auto; }
-        tr { page-break-inside: avoid; page-break-after: auto; }
-        th, td { border: 1px solid #ddd; padding: 6px; text-align: left; }
-        th { background-color: #f2f2f2; font-weight: bold; -webkit-print-color-adjust: exact; color-adjust: exact; }
-        tr:nth-child(even) { background-color: #f9f9f9; -webkit-print-color-adjust: exact; color-adjust: exact; }
-        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-        .grid-item { background-color: #f9f9f9; padding: 10px; border-radius: 5px; border: 1px solid #eee; page-break-inside: avoid;}
-        svg { background-color: #f9f9f9; border: 1px solid #ddd; }
-      </style></head><body><div class="page"><h1>Live Concert Report</h1>`;
+    // 1. Generate Stage Plot Images First
+    const stagePlotImages: { [key: number]: string } = {};
+    if (pdfOptions.stageplot && stageplotState.length > 0) {
+        for (const band of stageplotState) {
+            if (band.elements.length > 0) {
+                const tempContainer = document.createElement('div');
+                tempContainer.style.position = 'absolute';
+                tempContainer.style.left = '-9999px';
+                tempContainer.style.width = '1800px';
+                tempContainer.style.height = '1000px';
+                document.body.appendChild(tempContainer);
+
+                const svgString = `<svg width="1800" height="1000" viewBox="0 0 1800 1000" xmlns="http://www.w3.org/2000/svg" style="font-family: sans-serif; background-color: #f9f9f9;">\n                    <defs><pattern id="grid-${band.id}" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M 100 0 L 0 0 0 100" fill="none" stroke="rgba(0,0,0,0.1)" strokeWidth="1"/></pattern></defs>\n                    <rect width="1800" height="1000" fill="url(#grid-${band.id})" />\n                    <rect width="1800" height="1000" fill="none" stroke="rgba(0,0,0,0.2)" strokeWidth="2" />\n                    <text x="900" y="50" text-anchor="middle" fill="rgba(0,0,0,0.3)" font-size="30" font-weight="bold">BACK OF STAGE</text>\n                    <text x="900" y="950" text-anchor="middle" fill="rgba(0,0,0,0.3)" font-size="30" font-weight="bold">FRONT OF STAGE</text>\n                    ${band.elements.map(el => {
+                        const shape = el.type === 'circle' ? 
+                            `<circle cx="${el.x + el.width / 2}" cy="${el.y + el.height / 2}" r="${el.width / 2}" fill="${el.color}" />` : 
+                            `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" fill="${el.color}" rx="5" />`;
+                        const text = `<text x="${el.x + el.width / 2}" y="${el.y + el.height / 2}" dy=".3em" text-anchor="middle" fill="${getContrastingTextColor(el.color)}" font-size="${el.type.includes('subbox') ? 28 : 40}" font-weight="bold">${el.label}</text>`;
+                        return `<g>${shape}${text}</g>`;
+                    }).join('')}\n                </svg>`;
+                tempContainer.innerHTML = svgString;
+                
+                try {
+                    const canvas = await html2canvas(tempContainer.firstChild as HTMLElement, { useCORS: true, logging: false });
+                    stagePlotImages[band.id] = canvas.toDataURL('image/png');
+                } catch (e) {
+                    console.error("html2canvas failed:", e);
+                    addToast('Failed to capture stage plot image.', 'error');
+                } finally {
+                    document.body.removeChild(tempContainer);
+                }
+            }
+        }
+    }
+
+    // 2. Build the final HTML string
+    let reportHtml = `<html><head><title>Concert Report: ${eventData.name}</title><style>\n        @import url('https://rsms.me/inter/inter.css');\n        body { font-family: 'Inter', sans-serif; line-height: 1.6; color: #333; margin: 0; }\n        @page { size: A4 portrait; margin: 20mm; }\n        @page landscape { size: A4 landscape; margin: 15mm; }\n        .page { page-break-before: always; padding-top: 20mm; }\n        .page.landscape-page { page: landscape; }\n        .page:first-of-type { page-break-before: avoid; }\n        h1, h2, h3, h4 { color: #2E3440; padding-bottom: 5px; margin-top: 0; }\n        h1 { font-size: 28px; text-align: center; border-bottom: 2px solid #81A1C1; margin-bottom: 1rem; }\n        h2 { font-size: 22px; margin-top: 25px; border-bottom: 1px solid #E5E7EB; }\n        h3 { font-size: 16px; margin-top: 20px; }\n        h4 { font-size: 12px; margin-top: 15px; font-style: italic; color: #4C566A; }\n        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 9px; page-break-inside: auto; }\n        tr { page-break-inside: avoid; page-break-after: auto; }\n        th, td { border: 1px solid #ddd; padding: 6px; text-align: left; }\n        th { background-color: #f2f2f2; font-weight: bold; -webkit-print-color-adjust: exact; color-adjust: exact; }\n        tr:nth-child(even) { background-color: #f9f9f9; -webkit-print-color-adjust: exact; color-adjust: exact; }\n        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }\n        .grid-item { background-color: #f9f9f9; padding: 10px; border-radius: 5px; border: 1px solid #eee; page-break-inside: avoid;}\n        svg { background-color: #f9f9f9; border: 1px solid #ddd; }\n      </style></head><body><div class="page"><h1>Live Concert Report</h1>`;
 
     if (pdfOptions.details) {
-        reportHtml += `<h2>Event Details</h2><div class="grid">
-            <div class="grid-item"><strong>Event Name:</strong> ${eventData.name}</div>
-            <div class="grid-item"><strong>Location:</strong> ${eventData.location}</div>
-            <div class="grid-item"><strong>Team Lead:</strong> ${eventData.teamLead}</div>
-            <div class="grid-item"><strong>Prod Manager:</strong> ${eventData.prodManager}</div>
-            <div class="grid-item"><strong>Billing Company:</strong> ${eventData.billingCompany || ''}</div>
-            <div class="grid-item"></div>
-            <div class="grid-item"><strong>Prep Date:</strong> ${eventData.prepDate}</div>
-            <div class="grid-item"><strong>Load-in Date:</strong> ${eventData.loadInDate}</div>
-            <div class="grid-item"><strong>Show Date:</strong> ${eventData.showDate}</div>
-          </div>`;
+        reportHtml += `<h2>Event Details</h2><div class="grid">\n            <div class="grid-item"><strong>Event Name:</strong> ${eventData.name}</div>\n            <div class="grid-item"><strong>Location:</strong> ${eventData.location}</div>\n            <div class="grid-item"><strong>Team Lead:</strong> ${eventData.teamLead}</div>\n            <div class="grid-item"><strong>Prod Manager:</strong> ${eventData.prodManager}</div>\n            <div class="grid-item"><strong>Billing Company:</strong> ${eventData.billingCompany || ''}</div>\n            <div class="grid-item"></div>\n            <div class="grid-item"><strong>Prep Date:</strong> ${eventData.prepDate}</div>\n            <div class="grid-item"><strong>Load-in Date:</strong> ${eventData.loadInDate}</div>\n            <div class="grid-item"><strong>Show Date:</strong> ${eventData.showDate}</div>\n          </div>`;
     }
     if (pdfOptions.contacts && contacts.length > 0) {
         reportHtml += `<h2>Project Contacts</h2>`;
@@ -160,20 +169,8 @@ const SaveExportView: React.FC = () => {
 
     if (pdfOptions.stageplot && stageplotState.length > 0) {
         stageplotState.forEach(band => {
-            if (band.elements.length > 0) {
-                reportHtml += `<div class="page"><h3>${band.name}: Stage Layout</h3><div style="width: 100%; text-align: center;"><svg width="170mm" height="250mm" viewBox="0 0 1000 1800" style="font-family: sans-serif; background-color: #f9f9f9; border: 1px solid #ccc;">
-                    <defs><pattern id="grid-${band.id}" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M 100 0 L 0 0 0 100" fill="none" stroke="rgba(0,0,0,0.1)" strokeWidth="1"/></pattern></defs>
-                    <rect width="1000" height="1800" fill="url(#grid-${band.id})" /><rect width="1000" height="1800" fill="none" stroke="rgba(0,0,0,0.2)" strokeWidth="2" />
-                    <text x="50" y="900" transform="rotate(-90, 50, 900)" text-anchor="middle" fill="rgba(0,0,0,0.3)" font-size="30" font-weight="bold">BACK</text>
-                    <text x="950" y="900" transform="rotate(90, 950, 900)" text-anchor="middle" fill="rgba(0,0,0,0.3)" font-size="30" font-weight="bold">FRONT</text>
-                    ${band.elements.map(el => {
-                        const shape = el.type === 'circle' ? 
-                            `<circle cx="${el.x + el.width / 2}" cy="${el.y + el.height / 2}" r="${el.width / 2}" fill="${el.color}" />` : 
-                            `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" fill="${el.color}" rx="5" />`;
-                        const text = `<text x="${el.x + el.width / 2}" y="${el.y + el.height / 2}" dy=".3em" text-anchor="middle" fill="${getContrastingTextColor(el.color)}" font-size="${el.type.includes('subbox') ? 28 : 40}" font-weight="bold">${el.label}</text>`;
-                        return `<g>${shape}${text}</g>`;
-                    }).join('')}
-                </svg></div></div>`;
+            if (band.elements.length > 0 && stagePlotImages[band.id]) {
+                reportHtml += `<div class="page landscape-page">\n                    <h3>${band.name}: Stage Layout</h3>\n                    <div style="width: 100%; text-align: center;">\n                        <img src="${stagePlotImages[band.id]}" style="width: 100%; height: auto; border: 1px solid #ddd;" />\n                    </div>\n                </div>`;
             }
         });
     }
@@ -181,41 +178,36 @@ const SaveExportView: React.FC = () => {
     if (pdfOptions.channels && stageplotState.length > 0) {
         stageplotState.forEach(band => {
             if (band.channels.some(c => c.instrument || c.micOrDi)) {
-                reportHtml += `<div class="page"><h3>${band.name}: Channel List</h3><table><thead><tr><th>Ch</th><th>Instrument</th><th>Mic / DI</th><th>Subbox</th></tr></thead><tbody>
-                ${band.channels.filter(c => c.instrument || c.micOrDi).map(ch => {
+                reportHtml += `<div class="page"><h3>${band.name}: Channel List</h3><table><thead><tr><th>Ch</th><th>Instrument</th><th>Mic / DI</th><th>Subbox</th></tr></thead><tbody>\n                ${band.channels.filter(c => c.instrument || c.micOrDi).map(ch => {
                     const subbox = band.subboxes.find(s => s.id === ch.subboxId);
                     return `<tr><td>${band.patchConfig.count > 1 ? `P${ch.patch}-` : ''}${ch.id}</td><td>${ch.instrument}</td><td>${ch.micOrDi}</td><td>${subbox ? subbox.name : ''}</td></tr>`;
-                }).join('')}
-                </tbody></table></div>`;
+                }).join('')}\n                </tbody></table></div>`;
             }
         });
     }
 
     if (pdfOptions.diagram && diagramState.shapes.length > 0) {
-        reportHtml += `<div class="page"><h2>Interconnection Diagram</h2><svg width="170mm" viewBox="0 0 800 600" style="font-family: sans-serif; background-color: #f9f9f9; border: 1px solid #ccc;">
-            <defs><marker id="arrow-pdf" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#4C566A" /></marker><marker id="arrow-start-pdf" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#4C566A" /></marker></defs>
-            ${diagramState.arrows.map(arrow => {
+        reportHtml += `<div class="page"><h2>Interconnection Diagram</h2><svg width="170mm" viewBox="0 0 800 600" style="font-family: sans-serif; background-color: #f9f9f9; border: 1px solid #ccc;">\n            <defs><marker id="arrow-pdf" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#4C566A" /></marker><marker id="arrow-start-pdf" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="#4C566A" /></marker></defs>\n            ${diagramState.arrows.map(arrow => {
                 const from = diagramState.shapes.find(s=>s.id===arrow.from), to = diagramState.shapes.find(s=>s.id===arrow.to); if(!from||!to)return'';
                 const getShapeCenter = (s: DiagramShape) => ({ x: s.x + s.width / 2, y: s.y + s.height / 2 });
                 const fromC = getShapeCenter(from), toC = getShapeCenter(to), angle = Math.atan2(toC.y-fromC.y,toC.x-fromC.x);
                 const getEdge = (s: DiagramShape, a: number) => { const c=getShapeCenter(s), hw=s.width/2, hh=s.height/2, tan=Math.tan(a); let x,y; if(Math.abs(tan)*hw<=hh){x=(Math.cos(a)>0?1:-1)*hw;y=x*tan;}else{y=(Math.sin(a)>0?1:-1)*hh;x=y/tan;} return {x:c.x+x,y:c.y+y}; };
                 const start = getEdge(from,angle), end = getEdge(to,angle+Math.PI);
                 const markerStart = (arrow.direction === 'backward' || arrow.direction === 'both') ? "url(#arrow-start-pdf)" : "";
-                const markerEnd = (arrow.direction === 'forward' || arrow.direction === 'both') ? "url(#arrow-pdf)" : "";
+                                const markerEnd = (arrow.direction === 'forward' || arrow.direction === 'both') ? "url(#arrow-pdf)" : "";
                 return `<line x1="${start.x}" y1="${start.y}" x2="${end.x}" y2="${end.y}" stroke="#4C566A" stroke-width="2" marker-start="${markerStart}" marker-end="${markerEnd}"/>`;
-            }).join('')}
-            ${diagramState.shapes.map(el => {
+            }).join('')}\n            ${diagramState.shapes.map(el => {
                 const shape = el.type === 'circle' ? 
                     `<circle cx="${el.x + el.width / 2}" cy="${el.y + el.height / 2}" r="${el.width / 2}" fill="${el.color}" />` : 
                     `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" fill="${el.color}" rx="5" />`;
                 const text = `<text x="${el.x + el.width / 2}" y="${el.y + el.height / 2}" dy=".3em" text-anchor="middle" fill="white" font-size="14" font-weight="bold">${el.text}</text>`;
                 return `<g>${shape}${text}</g>`;
-            }).join('')}
-        </svg></div>`;
+            }).join('')}\n        </svg></div>`;
     }
 
     reportHtml += `</div></body></html>`;
 
+    // 3. Open and print
     const reportWindow = window.open('', '_blank');
     if (reportWindow) {
       reportWindow.document.write(reportHtml);

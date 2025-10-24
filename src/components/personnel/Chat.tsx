@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useAppContext } from '../../contexts/AppContext';
+import useStore from '../../store/useStore';
 import type { ChatMessage } from '../../types';
 import Button from '../common/Button';
 
 const Chat: React.FC = () => {
-    const { chatMessages, setChatMessages, currentUser, addNotification, activeProjectId } = useAppContext();
+    const { chatMessages, setChatMessages, currentUser, addNotification, activeProjectId } = useStore();
     const [newMessage, setNewMessage] = useState('');
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -27,7 +27,7 @@ const Chat: React.FC = () => {
             timestamp: Date.now(),
         };
 
-        setChatMessages([...chatMessages, message]);
+        setChatMessages(prev => [...prev, message]);
         setNewMessage('');
         if (activeProjectId) {
             addNotification({
@@ -47,7 +47,7 @@ const Chat: React.FC = () => {
                     return (
                         <div key={msg.id} className={`flex flex-col ${isCurrentUser ? 'items-end' : 'items-start'}`}>
                             <div className={`max-w-xs p-3 rounded-lg ${isCurrentUser ? 'bg-accent text-white' : 'bg-component'}`}>
-                                <p className="text-sm">{msg.text}</p>
+                                <p className="text-sm" style={{ color: isCurrentUser ? 'white' : 'var(--text-dark)' }}>{msg.text}</p>
                             </div>
                             <p className="text-xs text-secondary mt-1 px-1">
                                 {isCurrentUser ? 'You' : msg.authorName} - {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import type { DiagramState, DiagramShape, DiagramArrow, ShapeType } from '../../types';
 import Card from '../common/Card';
 import Button from '../common/Button';
-import { useAppContext } from '../../contexts/AppContext';
+import useStore from '../../store/useStore';
 import ContextMenu, { ContextMenuItem } from '../common/ContextMenu';
 
 
@@ -94,8 +94,20 @@ const ShapeRenderer: React.FC<{ shape: DiagramShape; isSelected: boolean }> = ({
 
 
 const DiagramView: React.FC = () => {
-    const { diagramHistory, addToast, presence, updateMyPresence } = useAppContext();
-    const { state: diagramState, setState: setDiagramState, undo, redo, canUndo, canRedo } = diagramHistory;
+    // New state management from Zustand store
+    const { 
+        diagramHistory, 
+        setDiagramState, 
+        undoDiagram, 
+        redoDiagram, 
+        addToast, 
+        presence, 
+        updateMyPresence 
+    } = useStore();
+    
+    const diagramState = diagramHistory.present;
+    const canUndo = diagramHistory.past.length > 0;
+    const canRedo = diagramHistory.future.length > 0;
     const { shapes, arrows } = diagramState;
 
     const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -117,10 +129,10 @@ const DiagramView: React.FC = () => {
             
             if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
                 e.preventDefault();
-                undo();
+                undoDiagram();
             } else if ((e.ctrlKey || e.metaKey) && e.key === 'y') {
                 e.preventDefault();
-                redo();
+                redoDiagram();
             } else if ((e.key === 'Delete' || e.key === 'Backspace')) {
                 e.preventDefault();
                 if (selectedId) {
@@ -132,7 +144,7 @@ const DiagramView: React.FC = () => {
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [selectedId, selectedArrowId, undo, redo]);
+    }, [selectedId, selectedArrowId, undoDiagram, redoDiagram]);
 
     const addShape = (type: ShapeType) => {
         const defaultProps = {
@@ -161,9 +173,9 @@ const DiagramView: React.FC = () => {
         setDiagramState({ ...diagramState, shapes: [...shapes, newShape] });
     };
 
-    const updateShape = (id: number, newProps: Partial<DiagramShape>, fromHistory?: boolean) => {
+    const updateShape = (id: number, newProps: Partial<DiagramShape>) => {
         const newShapes = shapes.map(s => s.id === id ? { ...s, ...newProps } : s);
-        setDiagramState({ ...diagramState, shapes: newShapes }, fromHistory);
+        setDiagramState({ ...diagramState, shapes: newShapes });
     };
 
     const deleteShape = (idToDelete: number) => {
@@ -225,10 +237,26 @@ const DiagramView: React.FC = () => {
         if (!dragging || !selectedId) return;
         e.preventDefault();
         
-        const shape = shapes.find(s => s.id === selectedId);
-        if (!shape || !shape.width || !shape.height) return;
+        useStore.setState(state => {
+            const { shapes } = state.diagramHistory.present;
+            const shape = shapes.find(s => s.id === selectedId);
+            if (!shape || !shape.width || !shape.height) return state;
 
-        updateShape(selectedId, { x: pt.x - shape.width / 2, y: pt.y - shape.height / 2 }, true);
+            const newShapes = shapes.map(s => 
+                s.id === selectedId 
+                ? { ...s, x: pt.x - shape.width / 2, y: pt.y - shape.height / 2 } 
+                : s
+            );
+            return {
+                diagramHistory: {
+                    ...state.diagramHistory,
+                    present: {
+                        ...state.diagramHistory.present,
+                        shapes: newShapes,
+                    }
+                }
+            };
+        });
     };
 
     const handleMouseUp = () => {
@@ -238,7 +266,7 @@ const DiagramView: React.FC = () => {
          const shape = shapes.find(s => s.id === selectedId);
          if (shape) {
             const finalShapes = shapes.map(s => s.id === selectedId ? { ...s } : s);
-            setDiagramState({ ...diagramState, shapes: finalShapes }, false);
+            setDiagramState({ ...diagramState, shapes: finalShapes });
          }
        }
     };
@@ -343,8 +371,8 @@ const DiagramView: React.FC = () => {
             </div>
             {/* Toolbar */}
             <div className="mb-4 p-2 bg-inner-component rounded-md flex items-center gap-4 flex-wrap">
-                <Button onClick={undo} disabled={!canUndo} className="text-sm">Undo</Button>
-                <Button onClick={redo} disabled={!canRedo} className="text-sm">Redo</Button>
+                <Button onClick={undoDiagram} disabled={!canUndo} className="text-sm">Undo</Button>
+                <Button onClick={redoDiagram} disabled={!canRedo} className="text-sm">Redo</Button>
 
                 <span className="text-sm font-medium text-secondary ml-4">Color:</span>
                 <div className="flex gap-2">

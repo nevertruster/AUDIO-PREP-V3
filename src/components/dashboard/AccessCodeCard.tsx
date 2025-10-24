@@ -3,10 +3,11 @@ import Card from '../../components/common/Card';
 import Button from '../../components/common/Button';
 import Modal from '../../components/common/Modal';
 import Input from '../../components/common/Input';
-import { useAppContext } from '../../contexts/AppContext';
+import useStore from '../../store/useStore';
+import { ADMIN_EMAILS } from '../../constants';
 
 const AccessCodeCard = memo(() => {
-    const { activeProjectId, projects, currentUser, addToast, updateProjectAccessCode } = useAppContext();
+    const { activeProjectId, projects, currentUser, addToast, updateProjectAccessCode } = useStore();
     const activeProject = projects.find(p => p.id === activeProjectId);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [newAccessCode, setNewAccessCode] = useState('');
@@ -14,18 +15,7 @@ const AccessCodeCard = memo(() => {
 
     if (!activeProject || !currentUser) return null;
 
-    const adminEmails = [
-        'marcosmejiass@gmail.com',
-        'a.aguilera@fluge.es',
-        'mshang@fluge.es',
-        'rares@fluge.es',
-        'jruiz@fluge.es',
-        'pgomezllusa@fluge.es',
-        'sjabonero@fluge.es',
-        'clamadrid@fluge.es',
-        'mmejias@fluge.es'
-    ];
-    const isCurrentUserAdmin = currentUser?.email && adminEmails.includes(currentUser.email);
+    const isCurrentUserAdmin = currentUser?.email && ADMIN_EMAILS.includes(currentUser.email);
     const isOwner = currentUser?.uid === activeProject.ownerId;
 
     if (!isOwner && !isCurrentUserAdmin) return null;

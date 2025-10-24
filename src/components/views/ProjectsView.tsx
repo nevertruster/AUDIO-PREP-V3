@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useAppContext } from '../../contexts/AppContext';
+import useStore from '../../store/useStore';
 import Card from '../common/Card';
 import Button from '../common/Button';
 import Logo from '../common/Logo';
@@ -8,6 +8,7 @@ import Input from '../common/Input';
 import Modal from '../common/Modal';
 import { auth } from '../../firebase';
 import { signOut } from 'firebase/auth';
+import { ADMIN_EMAILS } from '../../constants';
 
 const UserIcon = () => (
     <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 inline-block mr-1.5 text-secondary" viewBox="0 0 20 20" fill="currentColor">
@@ -21,24 +22,13 @@ const LogoutIcon = () => (
 
 
 const ProjectsView: React.FC = () => {
-    const { projects, selectProject, createProject, deleteProject, archiveProject, unarchiveProject, currentUser, projectTemplates, pendingProjectAccess, setPendingProjectAccess, addToast, setGrantedAccessProjects } = useAppContext();
+    const { projects, selectProject, createProject, deleteProject, archiveProject, unarchiveProject, recoverProject, currentUser, projectTemplates, pendingProjectAccess, setPendingProjectAccess, addToast, setGrantedAccessProjects, deletedProjects } = useStore();
     const [projectToDelete, setProjectToDelete] = useState<string | null>(null);
     const [isCreateModalOpen, setCreateModalOpen] = useState(false);
     const [accessCodeInput, setAccessCodeInput] = useState('');
     const [searchTerm, setSearchTerm] = useState('');
 
-    const adminEmails = [
-        'marcosmejiass@gmail.com',
-        'a.aguilera@fluge.es',
-        'mshang@fluge.es',
-        'rares@fluge.es',
-        'jruiz@fluge.es',
-        'pgomezllusa@fluge.es',
-        'sjabonero@fluge.es',
-        'clamadrid@fluge.es',
-        'mmejias@fluge.es'
-    ];
-    const isCurrentUserAdmin = currentUser?.email && adminEmails.includes(currentUser.email);
+    const isCurrentUserAdmin = currentUser?.email && ADMIN_EMAILS.includes(currentUser.email);
 
     const handleLogout = async () => {
         try {
@@ -106,7 +96,7 @@ const ProjectsView: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {activeProjects.map(project => (
                         <div key={project.id} className="bg-component rounded-lg shadow-lg hover:shadow-2xl transition-shadow duration-300 flex flex-col group">
-                            <div className="p-6 flex-1 cursor-pointer" onClick={() => selectProject(project.id)}>
+                            <div className="p-6 flex-1 cursor-pointer min-w-0" onClick={() => selectProject(project.id)}>
                                 <h2 className="text-xl font-bold text-primary truncate" title={project.name}>{project.name}</h2>
                                 <p className="text-xs text-secondary mt-2">
                                     Last modified: {new Date(project.lastModified).toLocaleString('es-ES')}
@@ -218,6 +208,8 @@ const ProjectsView: React.FC = () => {
                         ))}
                     </div>
                 )}
+
+
             </div>
              <ConfirmationModal
                 isOpen={!!projectToDelete}

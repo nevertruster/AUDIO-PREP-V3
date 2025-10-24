@@ -1,0 +1,17 @@
+{
+  "name": "Live Concert Report App",
+  "short_name": "Concert Report",
+  "description": "An all-in-one tool for live event professionals to manage concert details, equipment inventory, rack layouts, interconnection diagrams, stage plots, and attachments. This app provides a comprehensive solution for planning and executing live audio productions.",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#F9FAFB",
+  "theme_color": "#81A1C1",
+  "icons": [
+    {
+      "src": "pwa-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

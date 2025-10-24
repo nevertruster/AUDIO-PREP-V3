@@ -1,7 +1,7 @@
 
 import React, { useState, useCallback } from 'react';
 import { GoogleGenAI } from '@google/genai';
-import { useAppContext } from '../../contexts/AppContext';
+import useStore from '../../store/useStore';
 import type { Units } from '../../types';
 import Card from '../common/Card';
 import Button from '../common/Button';
@@ -35,7 +35,7 @@ const SummaryIcon = () => (
 
 
 const SummaryView: React.FC = () => {
-    const { eventData, equipment, racks, stageplotHistory, diagramHistory, contacts, attachments, addToast } = useAppContext();
+    const { eventData, equipment, racks, stageplotHistory, diagramHistory, contacts, attachments, addToast } = useStore();
     const [summary, setSummary] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
@@ -53,7 +53,6 @@ const SummaryView: React.FC = () => {
                 for (const subCat in equipment[mainCat]) {
                     const items = equipment[mainCat][subCat].filter(item => {
                         if (typeof item.units === 'number') return item.units > 0;
-// FIX: Add type annotation for 'u' to resolve type error.
                         return Object.values(item.units as Units).some((u: number) => u > 0);
                     });
                     if (items.length > 0) {

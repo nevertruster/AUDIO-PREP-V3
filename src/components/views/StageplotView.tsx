@@ -5,16 +5,18 @@ import Card from '../common/Card';
 import Button from '../common/Button';
 import Modal from '../common/Modal';
 import Input from '../common/Input';
-import { useAppContext } from '../../contexts/AppContext';
+import useStore from '../../store/useStore';
 import EmptyState from '../common/EmptyState';
 import { GoogleGenAI, Type } from '@google/genai';
 import ElementPalette from '../stageplot/ElementPalette';
 import StageElementRenderer from '../stageplot/StageElementRenderer';
 import ReferenceViewer from '../stageplot/ReferenceViewer';
+import AddSubboxModal from '../stageplot/AddSubboxModal';
+import html2canvas from 'html2canvas';
 
 // --- CONSTANTS ---
-const STAGE_WIDTH_M = 10;
-const STAGE_DEPTH_M = 18;
+const STAGE_WIDTH_M = 18;
+const STAGE_DEPTH_M = 10;
 const PIXELS_PER_METER = 100;
 const VIEWBOX_WIDTH = STAGE_WIDTH_M * PIXELS_PER_METER;
 const VIEWBOX_HEIGHT = STAGE_DEPTH_M * PIXELS_PER_METER;
@@ -25,48 +27,7 @@ const getContrastingTextColor = (hex: string): string => {
     const g = parseInt(hex.substring(2, 4), 16);
     const b = parseInt(hex.substring(4, 6), 16);
     const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
-    return yiq >= 128 ? '#111827' : '#FFFFFF';
-};
-
-// --- AddSubboxModal Component ---
-interface AddSubboxModalProps {
-    isOpen: boolean;
-    onClose: () => void;
-    onAddSubbox: (subbox: Omit<StagePlotSubboxDefinition, 'id'>) => void;
-    title: string;
-}
-
-const AddSubboxModal: React.FC<AddSubboxModalProps> = ({ isOpen, onClose, onAddSubbox, title }) => {
-    const [name, setName] = useState('Stage Left');
-    const [size, setSize] = useState<8|16>(8);
-    const [color, setColor] = useState('#ef4444');
-    const colors = { Red: '#ef4444', Blue: '#3b82f6', Yellow: '#f59e0b', Green: '#10b981', Orange: '#f97316', Gray: '#6b7280', Purple: '#8b5cf6' };
-
-    const handleAdd = () => { onAddSubbox({ name, size, color }); onClose(); };
-
-    return (
-        <Modal isOpen={isOpen} onClose={onClose} title={title}>
-            <div className="space-y-4">
-                <Input label="Subbox Name" value={name} onChange={e => setName(e.target.value)} />
-                <div>
-                    <label className="block text-sm font-medium text-secondary mb-1">Size</label>
-                    <select value={size} onChange={e => setSize(Number(e.target.value) as 8|16)} className="w-full input-field">
-                        <option value={8}>8 Channels</option>
-                        <option value={16}>16 Channels</option>
-                    </select>
-                </div>
-                <div>
-                    <label className="block text-sm font-medium text-secondary mb-1">Color</label>
-                    <div className="flex gap-2 flex-wrap">
-                        {Object.entries(colors).map(([name, c]) => (
-                            <button key={c} onClick={() => setColor(c)} className={`w-8 h-8 rounded-full transition-transform transform hover:scale-110 ${color === c ? 'ring-2 ring-offset-2 ring-offset-component ring-accent' : ''}`} title={name} style={{ backgroundColor: c }}></button>
-                        ))}
-                    </div>
-                </div>
-            </div>
-            <div className="mt-6 text-right"><Button onClick={handleAdd}>Add Subbox</Button></div>
-        </Modal>
-    );
+    return yiq >= 170 ? '#111827' : '#FFFFFF';
 };
 
 const SparkleIcon = () => (
@@ -85,8 +46,17 @@ const BandIconSVG = () => (
 // --- MAIN VIEW COMPONENT ---
 
 const StageplotView: React.FC = () => {
-    const { stageplotHistory, addToast } = useAppContext();
-    const { state: stageplotState, setState: setStageplotState, undo, redo, canUndo, canRedo } = stageplotHistory;
+    const {
+        stageplotHistory,
+        setStageplotState,
+        undoStageplot,
+        redoStageplot,
+        addToast
+    } = useStore();
+
+    const stageplotState = stageplotHistory.present;
+    const canUndo = stageplotHistory.past.length > 0;
+    const canRedo = stageplotHistory.future.length > 0;
     
     const [activeBandId, setActiveBandId] = useState<number | null>(stageplotState[0]?.id || null);
     
@@ -98,7 +68,37 @@ const StageplotView: React.FC = () => {
     const [isSubboxModalOpen, setSubboxModalOpen] = useState(false);
     const [isReferenceVisible, setIsReferenceVisible] = useState(true);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
+    const [isGeneratingLayout, setIsGeneratingLayout] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
     const svgRef = useRef<SVGSVGElement>(null);
+
+    const handleSaveAsPng = async () => {
+        if (!svgRef.current) {
+            addToast('Could not find stage plot to save.', 'error');
+            return;
+        }
+        setIsSaving(true);
+        try {
+            const canvas = await html2canvas(svgRef.current, { 
+                logging: false,
+                useCORS: true,
+                backgroundColor: '#111827' // Match canvas background
+            });
+            const image = canvas.toDataURL('image/png');
+            const link = document.createElement('a');
+            link.href = image;
+            link.download = `${activeBand?.name || 'stageplot'}.png`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            addToast('Stage plot saved as PNG!', 'success');
+        } catch (err) {
+            console.error(err);
+            addToast('Failed to save stage plot as PNG.', 'error');
+        } finally {
+            setIsSaving(false);
+        }
+    };
     
     const activeBand = stageplotState.find(band => band.id === activeBandId);
 
@@ -111,14 +111,14 @@ const StageplotView: React.FC = () => {
         }
     }, [stageplotState, activeBand]);
 
-    const updateBand = (bandId: number, updatedProps: Partial<BandStagePlot> | ((band: BandStagePlot) => BandStagePlot), fromHistory: boolean = false) => {
+    const updateBand = (bandId: number, updatedProps: Partial<BandStagePlot> | ((band: BandStagePlot) => BandStagePlot)) => {
         const newState = stageplotState.map(band => {
             if (band.id === bandId) {
                 return typeof updatedProps === 'function' ? updatedProps(band) : { ...band, ...updatedProps };
             }
             return band;
         });
-        setStageplotState(newState, fromHistory);
+        setStageplotState(newState);
     };
     
     useEffect(() => {
@@ -128,10 +128,10 @@ const StageplotView: React.FC = () => {
 
             if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
                 e.preventDefault();
-                undo();
+                undoStageplot();
             } else if ((e.ctrlKey || e.metaKey) && e.key === 'y') {
                 e.preventDefault();
-                redo();
+                redoStageplot();
             } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedElementId && !editingElement && activeBandId) {
                 e.preventDefault();
                 updateBand(activeBandId, band => ({ ...band, elements: band.elements.filter(el => el.id !== selectedElementId) }));
@@ -140,7 +140,7 @@ const StageplotView: React.FC = () => {
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [selectedElementId, editingElement, activeBandId, undo, redo]);
+    }, [selectedElementId, editingElement, activeBandId, undoStageplot, redoStageplot]);
 
     const addElement = (preset: Partial<StagePlotElement>) => {
         if (!activeBandId) return;
@@ -191,10 +191,18 @@ const StageplotView: React.FC = () => {
     };
 
     const handleMouseMove = (e: React.MouseEvent) => {
+        if (!activeBand) return;
         if (dragging) {
             e.preventDefault();
             const pt = getSVGPoint(e);
-            updateElement(dragging.id, { x: pt.x - dragging.offsetX, y: pt.y - dragging.offsetY }, true);
+            const newElements = activeBand.elements.map(el => 
+                el.id === dragging.id 
+                ? { ...el, x: pt.x - dragging.offsetX, y: pt.y - dragging.offsetY } 
+                : el
+            );
+            const newStageplotState = stageplotState.map(b => b.id === activeBand.id ? {...activeBand, elements: newElements} : b);
+            useStore.setState({ stageplotHistory: { ...stageplotHistory, present: newStageplotState } });
+
         } else if (resizing) {
             e.preventDefault();
             const pt = getSVGPoint(e);
@@ -202,23 +210,20 @@ const StageplotView: React.FC = () => {
             const dy = pt.y - resizing.startY;
             const newWidth = Math.max(20, resizing.startWidth + dx);
             const newHeight = Math.max(20, resizing.startHeight + dy);
-            updateElement(resizing.id, { width: newWidth, height: newHeight }, true);
+            const newElements = activeBand.elements.map(el => 
+                el.id === resizing.id 
+                ? { ...el, width: newWidth, height: newHeight } 
+                : el
+            );
+            const newStageplotState = stageplotState.map(b => b.id === activeBand.id ? {...activeBand, elements: newElements} : b);
+            useStore.setState({ stageplotHistory: { ...stageplotHistory, present: newStageplotState } });
         }
     };
     
     const handleMouseUp = () => {
         if (dragging || resizing) {
-            const id = dragging?.id || resizing?.id;
-            const element = activeBand?.elements.find(el => el.id === id);
-            if (element && activeBandId) {
-                 const finalState = stageplotState.map(band => {
-                    if (band.id === activeBandId) {
-                        return { ...band, elements: band.elements.map(el => el.id === id ? { ...el } : el) };
-                    }
-                    return band;
-                });
-                setStageplotState(finalState, false);
-            }
+            // When the drag/resize is finished, we set the state properly to create a history entry.
+            setStageplotState(stageplotHistory.present);
         }
         setDragging(null);
         setResizing(null);
@@ -292,14 +297,10 @@ const StageplotView: React.FC = () => {
 
     const handleRemoveReference = () => {
         if (activeBandId) {
-            const newStageplotState = stageplotState.map(band => {
-                if (band.id === activeBandId) {
-                    const { referenceFile, ...rest } = band;
-                    return rest;
-                }
-                return band;
+            updateBand(activeBandId, band => {
+                const { referenceFile, ...rest } = band;
+                return rest;
             });
-            setStageplotState(newStageplotState);
         }
     };
 
@@ -373,6 +374,96 @@ const StageplotView: React.FC = () => {
         }
     };
 
+    const handleGenerateStagePlotLayout = async () => {
+        if (!activeBand) return;
+        setIsGeneratingLayout(true);
+
+        try {
+            const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+
+            const schema = {
+                type: Type.ARRAY,
+                items: {
+                    type: Type.OBJECT,
+                    properties: {
+                        id: { type: Type.INTEGER, description: "A unique ID for the element (e.g., timestamp)." },
+                        type: { type: Type.STRING, description: "Element type: 'drums', 'amp', 'keyboard', 'rect', 'wedge'." },
+                        label: { type: Type.STRING, description: "A clear label for the element." },
+                        x: { type: Type.INTEGER, description: "X-coordinate (0-1800)." },
+                        y: { type: Type.INTEGER, description: "Y-coordinate (0-1000)." },
+                        width: { type: Type.INTEGER, description: "Width in pixels." },
+                        height: { type: Type.INTEGER, description: "Height in pixels." },
+                        color: { type: Type.STRING, description: "A hex color code from the available list." },
+                    },
+                    required: ["id", "type", "label", "x", "y", "width", "height", "color"],
+                },
+            };
+
+            const systemInstruction = `You are an expert stage manager. Your task is to create a standard stage plot layout based on the provided channel list or event description.
+
+Stage Dimensions:
+- Width: 18 meters (1800 units)
+- Depth: 10 meters (1000 units)
+- (0,0) is the top-left corner.
+
+Instructions:
+1. Analyze the input to understand the band's instrumentation.
+2. Determine standard positions for each instrument (e.g., Drums center-back, Bass stage left, Guitar stage right, Vocals front-center).
+3. Create Stage Elements: Generate a JSON array of StagePlotElement objects for each instrument or piece of backline.
+4. Use appropriate element types ('drums', 'amp', 'keyboard', 'rect' for risers, 'wedge' for monitors).
+5. Set realistic x, y, width, and height properties in pixel units (1 meter = 100 pixels).
+6. Assign clear labels.
+7. Use colors from the provided list to visually distinguish elements: ['#6b7280', '#ef4444', '#f97316', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6'].
+8. The output MUST be a valid JSON array of StagePlotElement objects.
+
+Example Input:
+"A standard 4-piece rock band with a singer."
+
+Example Output:
+[
+  { "id": 1, "type": "drums", "label": "Drums", "x": 800, "y": 200, "width": 200, "height": 150, "color": "#6b7280" },
+  { "id": 2, "type": "amp", "label": "Bass Amp", "x": 400, "y": 400, "width": 70, "height": 70, "color": "#3b82f6" },
+  { "id": 3, "type": "amp", "label": "GTR Amp", "x": 1330, "y": 400, "width": 70, "height": 70, "color": "#ef4444" },
+  { "id": 4, "type": "wedge", "label": "Vocal Wedge", "x": 860, "y": 700, "width": 80, "height": 60, "color": "#f97316" }
+]`;
+
+            let contents = `Generate a stage plot for the following channel list:
+${JSON.stringify(activeBand.channels.filter(c => c.instrument))}`;
+
+            if (activeBand.referenceFile) {
+                const fileParts = [
+                    {
+                        inlineData: {
+                            data: activeBand.referenceFile.url.split(',')[1],
+                            mimeType: activeBand.referenceFile.type === 'pdf' ? 'application/pdf' : 'image/jpeg',
+                        },
+                    },
+                ];
+                contents = [{ role: "user", parts: fileParts }];
+            }
+
+            const response = await ai.models.generateContent({
+                model: 'gemini-2.5-flash',
+                contents: contents,
+                config: {
+                    systemInstruction,
+                    responseMimeType: 'application/json',
+                    responseSchema: schema,
+                },
+            });
+
+            const result = JSON.parse(response.text);
+            updateBand(activeBand.id, { elements: result });
+            addToast('Stage plot layout generated by AI!', 'success');
+
+        } catch (error) {
+            console.error("Error generating stage plot layout:", error);
+            addToast("Failed to generate stage plot layout.", "error");
+        } finally {
+            setIsGeneratingLayout(false);
+        }
+    };
+
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files[0] && activeBandId) {
             const file = e.target.files[0];
@@ -395,7 +486,6 @@ const StageplotView: React.FC = () => {
 
     const handleAddSubbox = (subbox: Omit<StagePlotSubboxDefinition, 'id'>) => {
         if (!activeBandId) return;
-// FIX: Add type assertion for `newSubbox` to ensure properties are accessible without type errors.
         const newSubbox = { ...subbox, id: Date.now() } as StagePlotSubboxDefinition;
 
         const newElement: StagePlotElement = {
@@ -460,13 +550,35 @@ const StageplotView: React.FC = () => {
                     <div className="flex-1 h-full flex flex-col min-w-0">
                         <Card className="w-full h-full flex flex-col">
                             <h2 className="text-2xl font-bold mb-4 neon-accent">Stageplot Designer (10m x 18m)</h2>
-                            <div className="flex items-center gap-4">
-                                <div className="flex flex-wrap gap-2 p-2 rounded-md bg-inner-component mb-4">
-                                    <Button onClick={undo} disabled={!canUndo} className="text-xs">Undo</Button>
-                                    <Button onClick={redo} disabled={!canRedo} className="text-xs">Redo</Button>
+                            <div className="flex justify-between items-start mb-4">
+                                <div className="flex flex-wrap gap-2 p-2 rounded-md bg-inner-component">
+                                    <Button onClick={undoStageplot} disabled={!canUndo} className="text-xs">Undo</Button>
+                                    <Button onClick={redoStageplot} disabled={!canRedo} className="text-xs">Redo</Button>
+                                    {activeBand && activeBand.referenceFile && (
+                                        <>
+                                            <Button onClick={() => setIsReferenceVisible(!isReferenceVisible)} className="text-xs py-1">
+                                                {isReferenceVisible ? 'Hide' : 'Show'} Reference
+                                            </Button>
+                                            <Button onClick={handleRemoveReference} className="text-xs py-1 !bg-red-600 hover:!bg-red-700">
+                                                Remove
+                                            </Button>
+                                            <Button onClick={handleAnalyzeChannelList} disabled={isAnalyzing} className="text-xs py-1 !bg-purple-600 hover:!bg-purple-500 flex items-center">
+                                                {isAnalyzing ? 'Analyzing...' : <><SparkleIcon /> Analyze List</>}
+                                            </Button>
+                                            <Button onClick={handleGenerateStagePlotLayout} disabled={isGeneratingLayout} className="text-xs py-1 !bg-blue-600 hover:!bg-blue-500 flex items-center">
+                                                {isGeneratingLayout ? 'Generating...' : <><SparkleIcon /> Gen. Layout</>}
+                                            </Button>
+                                        </>
+                                    )}
                                 </div>
+
+                                <Button onClick={handleSaveAsPng} disabled={isSaving} className="!bg-green-600 hover:!bg-green-700 flex items-center gap-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clipRule="evenodd" /></svg>
+                                    {isSaving ? 'Capturando...' : 'Capturar PNG'}
+                                </Button>
+
                                 {selectedElement && (
-                                    <div className="flex gap-2 p-2 rounded-md bg-inner-component mb-4">
+                                    <div className="flex gap-2 p-2 rounded-md bg-inner-component">
                                         <span className="text-sm font-medium self-center text-secondary">Color:</span>
                                         {colors.map(c => (
                                             <button 
@@ -492,8 +604,8 @@ const StageplotView: React.FC = () => {
                                         <rect width={VIEWBOX_WIDTH} height={VIEWBOX_HEIGHT} fill="url(#grid)" />
                                         <rect width={VIEWBOX_WIDTH} height={VIEWBOX_HEIGHT} fill="none" stroke="var(--stageplot-grid-stroke)" strokeWidth="2" />
 
-                                        <text x="50" y={VIEWBOX_HEIGHT / 2} transform={`rotate(-90, 50, ${VIEWBOX_HEIGHT / 2})`} textAnchor="middle" fill="var(--stageplot-grid-text)" fontSize="30" fontWeight="bold" letterSpacing="5">BACK OF STAGE</text>
-                                        <text x={VIEWBOX_WIDTH - 50} y={VIEWBOX_HEIGHT / 2} transform={`rotate(90, ${VIEWBOX_WIDTH - 50}, ${VIEWBOX_HEIGHT / 2})`} textAnchor="middle" fill="var(--stageplot-grid-text)" fontSize="30" fontWeight="bold" letterSpacing="5">FRONT OF STAGE</text>
+                                        <text x={VIEWBOX_WIDTH / 2} y="50" textAnchor="middle" fill="var(--stageplot-grid-text)" fontSize="30" fontWeight="bold" letterSpacing="5">BACK OF STAGE</text>
+                                        <text x={VIEWBOX_WIDTH / 2} y={VIEWBOX_HEIGHT - 50} textAnchor="middle" fill="var(--stageplot-grid-text)" fontSize="30" fontWeight="bold" letterSpacing="5">FRONT OF STAGE</text>
 
                                         {activeBand.elements.map(el => (
                                             <StageElementRenderer
@@ -561,19 +673,6 @@ const StageplotView: React.FC = () => {
                                             Upload Reference
                                         </label>
                                     </div>
-                                    {activeBand && activeBand.referenceFile && (
-                                        <div className="flex items-center gap-2">
-                                            <Button onClick={() => setIsReferenceVisible(!isReferenceVisible)} className="text-xs py-1">
-                                                {isReferenceVisible ? 'Hide' : 'Show'} Reference
-                                            </Button>
-                                            <Button onClick={handleRemoveReference} className="text-xs py-1 !bg-red-600 hover:!bg-red-700">
-                                                Remove
-                                            </Button>
-                                            <Button onClick={handleAnalyzeChannelList} disabled={isAnalyzing} className="text-xs py-1 !bg-purple-600 hover:!bg-purple-500 flex items-center">
-                                                {isAnalyzing ? 'Analyzing...' : <><SparkleIcon /> Analyze Channel List</>}
-                                            </Button>
-                                        </div>
-                                    )}
                                 </div>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
@@ -630,10 +729,10 @@ const StageplotView: React.FC = () => {
                 onAddSubbox={handleAddSubbox}
                 title="Add Subbox"
             />
-            {activeBand && activeBand.referenceFile && (
+            {activeBand && activeBand.referenceFile && isReferenceVisible && (
                 <ReferenceViewer 
                     file={activeBand.referenceFile} 
-                    onClose={handleRemoveReference} 
+                    onClose={() => setIsReferenceVisible(false)} 
                 />
             )}
         </div>

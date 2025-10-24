@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useAppContext } from '../../contexts/AppContext';
+import useStore from '../../store/useStore';
 import type { Incident } from '../../types';
 import Card from '../common/Card';
 import Button from '../common/Button';
@@ -15,7 +15,7 @@ const IncidentIconSVG = () => (
 );
 
 const IncidentsView: React.FC = () => {
-    const { incidents, setIncidents, addToast } = useAppContext();
+    const { incidents, setIncidents, addToast } = useStore();
     const [isModalOpen, setModalOpen] = useState(false);
     const [newIncidentDescription, setNewIncidentDescription] = useState('');
     const [newIncidentImages, setNewIncidentImages] = useState<string[]>([]);

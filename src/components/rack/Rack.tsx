@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { GoogleGenAI, Type } from '@google/genai';
-import { useAppContext } from '../../contexts/AppContext';
+import useStore from '../../store/useStore';
 import type { Rack as RackType, RackEquipmentItem } from '../../types';
 import Button from '../common/Button';
 import Modal from '../common/Modal';
@@ -180,7 +180,7 @@ const isPositionOccupied = (itemToPlace: Pick<RackEquipmentItem, 'startU' | 'siz
 
 
 const Rack: React.FC<RackProps> = ({ rack, onUpdate, onDeleteRack }) => {
-    const { addToast } = useAppContext();
+    const { addToast } = useStore();
     const [viewSide, setViewSide] = useState<'front' | 'back'>('front');
     const [dragItem, setDragItem] = useState<{ id: number; initialY: number; initialStartU: number; isInvalid: boolean } | null>(null);
     const [isEquipModalOpen, setEquipModalOpen] = useState(false);

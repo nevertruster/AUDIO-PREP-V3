@@ -8,7 +8,6 @@
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#81A1C1">
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script>
       (function() {
         try {
@@ -23,33 +22,49 @@
         @import url('https://rsms.me/inter/inter.css');
         html { 
             font-family: 'Inter', sans-serif;
-            --bg-light: #F9FAFB;
+            --bg-light: #EEEEEE;
             --bg-white: #FFFFFF;
-            --accent: #81A1C1;
-            --text-dark: #2E3440;
-            --text-medium: #4C566A;
-            --border-light: #E5E7EB;
-            --border-medium: #D8DEE9;
-            --bg-inner-component: #F3F4F6;
-            --bg-canvas: #111827;
+            --accent: #76ABAE;
+            --text-dark: #222831;
+            --text-medium: #31363F;
+            --border-light: #D8DEE9;
+            --border-medium: #C8CCCC;
+            --bg-inner-component: #F5F5F5;
+            --bg-canvas: #222831;
             --button-text-color: #FFFFFF;
             --bg-grid-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='%23D8DEE9' fill-opacity='0.4'%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3C/g%3E%3C/svg%3E");
             --stageplot-grid-stroke: rgba(255,255,255,0.1);
             --stageplot-grid-text: rgba(255,255,255,0.3);
         }
         html[data-theme="dark"] {
-            --bg-light: #111827;
-            --bg-white: #1F2937;
-            --text-dark: #F9FAFB;
-            --text-medium: #9CA3AF;
-            --border-light: #374151;
-            --border-medium: #4B5563;
-            --bg-inner-component: #374151;
-            --bg-canvas: #0d1117;
+            --bg-light: #222831;
+            --bg-white: #31363F;
+            --accent: #76ABAE;
+            --text-dark: #EEEEEE;
+            --text-medium: #B0B0B0;
+            --border-light: #41464F;
+            --border-medium: #51565F;
+            --bg-inner-component: #222831;
+            --bg-canvas: #1a1f24;
             --button-text-color: #FFFFFF;
             --bg-grid-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='%234B5563' fill-opacity='0.4'%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3C/g%3E%3C/svg%3E");
             --stageplot-grid-stroke: rgba(255,255,255,0.1);
             --stageplot-grid-text: rgba(255,255,255,0.3);
+        }
+        html[data-theme="arcadia"] {
+            --bg-light: #000000;
+            --bg-white: #111111;
+            --accent: #D01257;
+            --text-dark: #FFCEE4;
+            --text-medium: #FB90B7;
+            --border-light: #222222;
+            --border-medium: #333333;
+            --bg-inner-component: #000000;
+            --bg-canvas: #000000;
+            --button-text-color: #FFCEE4;
+            --bg-grid-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='%23FB90B7' fill-opacity='0.4'%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3C/g%3E%3C/svg%3E");
+            --stageplot-grid-stroke: rgba(251, 144, 183, 0.1);
+            --stageplot-grid-text: rgba(251, 144, 183, 0.3);
         }
         body { 
             background-color: var(--bg-light); 
@@ -161,18 +176,7 @@
             fill: var(--text-dark);
         }
     </style>
-<script type="importmap">
-{
-  "imports": {
-    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
-    "react-dom": "https://aistudiocdn.com/react-dom@^19.2.0",
-    "react/": "https://aistudiocdn.com/react@^19.2.0/",
-    "react": "https://aistudiocdn.com/react@^19.2.0",
-    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.25.0",
-    "firebase/": "https://aistudiocdn.com/firebase@^12.4.0/"
-  }
-}
-</script>
+
 <link rel="stylesheet" href="/index.css">
 </head>
 <body>

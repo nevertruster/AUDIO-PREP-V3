@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import type { Rack as RackType } from '../../types';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
-import { useAppContext } from '../../contexts/AppContext';
+import useStore from '../../store/useStore';
 
 interface AiRackModalProps {
     isOpen: boolean;
@@ -18,7 +18,7 @@ const samplePrompts = [
 ];
 
 const AiRackModal: React.FC<AiRackModalProps> = ({ isOpen, onClose, onGenerate, rack }) => {
-    const { addToast } = useAppContext();
+    const { addToast } = useStore();
     const [prompt, setPrompt] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
