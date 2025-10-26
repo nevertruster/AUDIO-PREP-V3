@@ -35,8 +35,7 @@ const SummaryIcon = () => (
 
 
 const SummaryView: React.FC = () => {
-    const { eventData, equipment, racks, stageplotHistory, diagramHistory, contacts, attachments, addToast } = useStore();
-    const [summary, setSummary] = useState('');
+    const { summary, setSummary, eventData, equipment, racks, stageplotHistory, diagramHistory, contacts, attachments, addToast } = useStore();
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
 
@@ -66,8 +65,8 @@ const SummaryView: React.FC = () => {
                 eventData,
                 usedEquipment,
                 racks,
-                stageplot: stageplotHistory.state,
-                diagram: diagramHistory.state,
+                stageplot: stageplotHistory.present,
+                diagram: diagramHistory.present,
                 contacts,
                 attachments
             };
@@ -103,7 +102,7 @@ Follow these instructions:
         } finally {
             setIsLoading(false);
         }
-    }, [eventData, equipment, racks, stageplotHistory.state, diagramHistory.state, contacts, attachments, addToast]);
+    }, [eventData, equipment, racks, stageplotHistory.present, diagramHistory.present, contacts, attachments, addToast, setSummary]);
 
     const renderContent = () => {
         if (isLoading) {
@@ -136,9 +135,12 @@ Follow these instructions:
         <Card>
             <div className="flex justify-between items-center mb-6">
                 <h2 className="text-2xl font-bold neon-accent">AI Project Summary</h2>
-                <Button onClick={generateSummary} disabled={isLoading}>
-                    {isLoading ? 'Generating...' : 'Generate Summary'}
-                </Button>
+                <div className="flex gap-2">
+                    {summary && <Button onClick={() => setSummary('')} className="!bg-red-600 hover:!bg-red-700">Clear</Button>}
+                    <Button onClick={generateSummary} disabled={isLoading}>
+                        {isLoading ? 'Generating...' : 'Generate Summary'}
+                    </Button>
+                </div>
             </div>
             
             <div className="p-6 bg-inner-component rounded-lg min-h-[500px]">

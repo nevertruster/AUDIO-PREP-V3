@@ -1,0 +1,26 @@
+{
+  "projects": {
+    "title": "Collaborative Projects",
+    "subtitle": "All projects are visible to everyone. Jump in and collaborate!",
+    "search_label": "Search Projects",
+    "search_placeholder": "Enter project name to filter...",
+    "create_new": "Create New Project",
+    "technician_database": "Technician Database"
+  },
+  "nav": {
+    "all_projects": "All Projects",
+    "dashboard": "Dashboard",
+    "tasks": "Tasks",
+    "cabling": "Cabling",
+    "diagram": "Diagram",
+    "rack_builder": "Rack Builder",
+    "attachments": "Attachments",
+    "stageplot": "Stageplot",
+    "summary": "Summary",
+    "personnel": "Personnel",
+    "incidents": "Incidents",
+    "transport": "Transport",
+    "save_export": "Save & Export",
+    "admin_log": "Admin Log"
+  }
+}

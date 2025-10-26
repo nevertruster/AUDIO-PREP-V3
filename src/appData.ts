@@ -634,4 +634,6 @@ export const createNewProjectState = (): ProjectState => ({
   transport: [],
   transportObservations: '',
   activityLog: [],
+  tasks: [],
+  summary: '',
 });

@@ -9,8 +9,8 @@ import useStore from '../../store/useStore';
 import EmptyState from '../common/EmptyState';
 
 const RackIconSVG = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" className="h-full w-full" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-full w-full">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z" />
     </svg>
 );
 
@@ -39,12 +39,14 @@ const RackBuilderView: React.FC = () => {
             ) : (
                 <div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-8 items-start">
                     {racks.map(rack => (
+                        <div className="overflow-x-auto">
                         <Rack
                             key={rack.id}
                             rack={rack}
                             onUpdate={updateRack}
                             onDeleteRack={deleteRack}
                         />
+                    </div>
                     ))}
                 </div>
             )}

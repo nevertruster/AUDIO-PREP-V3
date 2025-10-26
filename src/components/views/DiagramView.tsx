@@ -94,7 +94,6 @@ const ShapeRenderer: React.FC<{ shape: DiagramShape; isSelected: boolean }> = ({
 
 
 const DiagramView: React.FC = () => {
-    // New state management from Zustand store
     const { 
         diagramHistory, 
         setDiagramState, 
@@ -118,6 +117,8 @@ const DiagramView: React.FC = () => {
     const [copiedShape, setCopiedShape] = useState<Omit<DiagramShape, 'id' | 'x' | 'y'> | null>(null);
     const [contextMenu, setContextMenu] = useState<{ x: number; y: number; item: DiagramShape | null } | null>(null);
     const svgRef = useRef<SVGSVGElement>(null);
+    const longPressTimeout = useRef<NodeJS.Timeout | null>(null);
+    const lastTap = useRef(0);
 
     const colorPalette = ['#5E6973', '#e53e3e', '#38a169', '#3182ce', '#d69e2e', '#805ad5', '#dd6b20'];
     const [currentColor, setCurrentColor] = useState(colorPalette[0]);
@@ -204,8 +205,24 @@ const DiagramView: React.FC = () => {
         }
     };
 
-    const handleMouseDown = (e: React.MouseEvent, id: number) => {
+    const getPointerCoords = (e: React.MouseEvent | React.TouchEvent) => {
+        if ('touches' in e) {
+            return { clientX: e.touches[0].clientX, clientY: e.touches[0].clientY };
+        }
+        return { clientX: e.clientX, clientY: e.clientY };
+    }
+
+    const getSVGPoint = (coords: { clientX: number, clientY: number }): { x: number, y: number } => {
+        const svg = svgRef.current; if (!svg) return { x: 0, y: 0 };
+        let pt = svg.createSVGPoint(); pt.x = coords.clientX; pt.y = coords.clientY;
+        const ctm = svg.getScreenCTM();
+        return ctm ? pt.matrixTransform(ctm.inverse()) : pt;
+    };
+
+    const handlePointerDown = (e: React.MouseEvent | React.TouchEvent, id: number) => {
         e.stopPropagation();
+        const coords = getPointerCoords(e);
+
         if (arrowMode.active) {
             if (!arrowMode.from) {
                 setArrowMode({ ...arrowMode, from: id });
@@ -214,23 +231,37 @@ const DiagramView: React.FC = () => {
                 setDiagramState({ ...diagramState, arrows: [...arrows, newArrow] });
                 setArrowMode({ active: false, from: null });
             }
+            return;
+        }
+
+        setSelectedId(id);
+        setSelectedArrowId(null);
+        setDragging(true);
+
+        // Double tap/click logic
+        const now = Date.now();
+        const DOUBLE_TAP_DELAY = 300;
+        if (now - lastTap.current < DOUBLE_TAP_DELAY) {
+            const el = shapes.find(s => s.id === id);
+            if (el) setEditing({ id: el.id, text: el.text });
         } else {
-            setSelectedId(id);
-            setSelectedArrowId(null);
-            setDragging(true);
+            lastTap.current = now;
+        }
+
+        // Long press for context menu on touch
+        if ('touches' in e) {
+            longPressTimeout.current = setTimeout(() => {
+                const item = shapes.find(s => s.id === id);
+                setContextMenu({ x: coords.clientX, y: coords.clientY, item: item || null });
+                setDragging(false); // Prevent drag after long press
+            }, 500);
         }
     };
 
-    const handleMouseMove = (e: React.MouseEvent) => {
-        const svg = svgRef.current;
-        if (!svg) return;
-        let pt = svg.createSVGPoint();
-        pt.x = e.clientX;
-        pt.y = e.clientY;
-        const ctm = svg.getScreenCTM();
-        if(ctm) {
-            pt = pt.matrixTransform(ctm.inverse());
-        }
+    const handlePointerMove = (e: React.MouseEvent | React.TouchEvent) => {
+        if (longPressTimeout.current) clearTimeout(longPressTimeout.current);
+        const coords = getPointerCoords(e);
+        const pt = getSVGPoint(coords);
 
         updateMyPresence({ cursor: { x: pt.x, y: pt.y } });
 
@@ -259,10 +290,10 @@ const DiagramView: React.FC = () => {
         });
     };
 
-    const handleMouseUp = () => {
+    const handlePointerUp = () => {
+       if (longPressTimeout.current) clearTimeout(longPressTimeout.current);
        if (dragging) {
          setDragging(false);
-         // Final state update for history
          const shape = shapes.find(s => s.id === selectedId);
          if (shape) {
             const finalShapes = shapes.map(s => s.id === selectedId ? { ...s } : s);
@@ -271,17 +302,9 @@ const DiagramView: React.FC = () => {
        }
     };
 
-    const handleDoubleClick = (e: React.MouseEvent, el: DiagramShape) => { e.stopPropagation(); setEditing({ id: el.id, text: el.text }); };
     const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => { if (editing) setEditing({ ...editing, text: e.target.value }); };
     const handleTextBlur = () => { if (editing) { updateShape(editing.id, { text: editing.text }); setEditing(null); } };
     
-    const getSVGPoint = (e: React.MouseEvent): { x: number, y: number } => {
-        const svg = svgRef.current; if (!svg) return { x: 0, y: 0 };
-        let pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
-        const ctm = svg.getScreenCTM();
-        return ctm ? pt.matrixTransform(ctm.inverse()) : pt;
-    };
-
     const handleContextMenu = (e: React.MouseEvent, item: DiagramShape | null = null) => {
         e.preventDefault();
         e.stopPropagation();
@@ -304,7 +327,7 @@ const DiagramView: React.FC = () => {
         
         if (!contextMenu) return;
         
-        const pt = getSVGPoint({ clientX: contextMenu.x, clientY: contextMenu.y } as React.MouseEvent);
+        const pt = getSVGPoint({ clientX: contextMenu.x, clientY: contextMenu.y });
 
         const newShape: DiagramShape = {
             ...copiedShape,
@@ -352,6 +375,62 @@ const DiagramView: React.FC = () => {
     
     const selectedArrow = arrows.find(a => a.id === selectedArrowId);
 
+    const handleSaveAsPng = async () => {
+        const svgElement = svgRef.current;
+        if (!svgElement) {
+            addToast('Diagram element not found.', 'error');
+            return;
+        }
+    
+        addToast('Capturing diagram as PNG...', 'info');
+    
+        try {
+            const svgString = new XMLSerializer().serializeToString(svgElement);
+            const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(svgBlob);
+            const img = new Image();
+    
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = svgElement.viewBox.baseVal.width;
+                canvas.height = svgElement.viewBox.baseVal.height;
+                const ctx = canvas.getContext('2d');
+                
+                if (!ctx) {
+                    addToast('Could not create canvas context.', 'error');
+                    URL.revokeObjectURL(url);
+                    return;
+                }
+    
+                ctx.fillStyle = '#1a1f24'; // bg-canvas color
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                ctx.drawImage(img, 0, 0);
+                URL.revokeObjectURL(url);
+    
+                const image = canvas.toDataURL('image/png');
+                const link = document.createElement('a');
+                link.href = image;
+                link.download = 'interconnection_diagram.png';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                addToast('Diagram saved as PNG!', 'success');
+            };
+    
+            img.onerror = () => {
+                URL.revokeObjectURL(url);
+                addToast('Failed to load SVG for conversion.', 'error');
+            };
+    
+            img.src = url;
+    
+        } catch (err) {
+            console.error("Error generating diagram PNG:", err);
+            addToast('An unexpected error occurred while saving the PNG.', 'error');
+        }
+    };
+
     return (
         <Card>
             <div className="flex justify-between items-center mb-4 flex-wrap gap-4">
@@ -367,6 +446,7 @@ const DiagramView: React.FC = () => {
                     <Button onClick={() => setArrowMode({ active: !arrowMode.active, from: null })} className={arrowMode.active ? '!bg-yellow-500 text-black' : ''}>
                         {arrowMode.active ? (arrowMode.from ? 'Select End' : 'Select Start') : 'Add Arrow'}
                     </Button>
+                    <Button onClick={handleSaveAsPng} className="!bg-green-600 hover:!bg-green-700">Capture PNG</Button>
                 </div>
             </div>
             {/* Toolbar */}
@@ -402,8 +482,14 @@ const DiagramView: React.FC = () => {
                 )}
             </div>
             
-            <div className="relative w-full h-[600px] bg-canvas rounded-md overflow-hidden" onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onClick={() => { setSelectedId(null); setSelectedArrowId(null); }} onContextMenu={(e) => handleContextMenu(e, null)}>
-                <svg ref={svgRef} className="w-full h-full" onMouseMove={handleMouseMove}>
+            <div className="relative w-full h-[600px] bg-canvas rounded-md overflow-auto" 
+                onMouseUp={handlePointerUp} 
+                onMouseLeave={handlePointerUp} 
+                onTouchEnd={handlePointerUp}
+                onClick={() => { setSelectedId(null); setSelectedArrowId(null); }} 
+                onContextMenu={(e) => handleContextMenu(e, null)}
+            >
+                <svg ref={svgRef} className="w-full h-full" style={{ touchAction: 'none' }} onMouseMove={handlePointerMove} onTouchMove={handlePointerMove}>
                     <defs>
                         <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="var(--accent)" /></marker>
                         <marker id="arrowhead-start" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto"><polygon points="10 0, 0 3.5, 10 7" fill="var(--accent)" /></marker>
@@ -434,7 +520,13 @@ const DiagramView: React.FC = () => {
                         );
                     })}
                     {shapes.map(el => (
-                        <g key={el.id} onMouseDown={(e) => handleMouseDown(e, el.id)} onDoubleClick={(e) => handleDoubleClick(e, el)} onClick={(e) => e.stopPropagation()} onContextMenu={(e) => handleContextMenu(e, el)} className="cursor-pointer">
+                        <g key={el.id} 
+                            onMouseDown={(e) => handlePointerDown(e, el.id)} 
+                            onTouchStart={(e) => handlePointerDown(e, el.id)} 
+                            onClick={(e) => e.stopPropagation()} 
+                            onContextMenu={(e) => handleContextMenu(e, el)} 
+                            className="cursor-pointer"
+                        >
                             <ShapeRenderer shape={el} isSelected={selectedId === el.id} />
                             <text x={getShapeCenter(el).x} y={getShapeCenter(el).y} dy=".3em" textAnchor="middle" fill="white" className="pointer-events-none select-none" fontWeight="bold">{el.text}</text>
                         </g>
@@ -464,20 +556,26 @@ const DiagramView: React.FC = () => {
                     {contextMenu.item ? (
                         <>
                             <ContextMenuItem onClick={() => { handleCopy(contextMenu.item!); closeContextMenu(); }}>
-                                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75" />
+                                </svg>
                                 <span>Copy Shape</span>
                             </ContextMenuItem>
                             <ContextMenuItem 
                                 onClick={() => { deleteShape(contextMenu.item!.id); closeContextMenu(); }}
                                 className="!text-red-500 hover:!bg-red-600 hover:!text-white"
                             >
-                                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+                                  <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                                </svg>
                                 <span>Delete Shape</span>
                             </ContextMenuItem>
                         </>
                     ) : (
                         <ContextMenuItem onClick={() => { handlePaste(); closeContextMenu(); }} disabled={!copiedShape}>
-                            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
                             <span>Paste Shape</span>
                         </ContextMenuItem>
                     )}

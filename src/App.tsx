@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import useStore from './store/useStore';
-import { auth } from './firebase';
+import { auth, db } from './firebase';
 import { signOut } from 'firebase/auth';
-import type { ViewType } from './types';
+import { doc, setDoc } from 'firebase/firestore';
+import type { ViewType, Technician } from './types';
 import { AppInitializer } from './AppInitializer';
 
 // Import Views
@@ -21,33 +23,89 @@ import AuthView from './components/views/AuthView';
 import IncidentsView from './components/views/IncidentsView';
 import TransportView from './components/views/TransportView';
 import AdminLogView from './components/views/AdminLogView';
+import TechnicianForm from './components/views/TechnicianForm';
+import TechniciansView from './components/views/TechniciansView';
 
 // Import Common Components
 import Logo from './components/common/Logo';
 import ToastContainer from './components/common/ToastContainer';
 import NotificationBell from './components/common/NotificationBell';
+import Modal from './components/common/Modal';
 
 // --- Icons ---
 const SunIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.706-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 14.95l.707-.707a1 1 0 011.414 1.414l-.707.707a1 1 0 01-1.414-1.414zM4 11a1 1 0 100-2H3a1 1 0 100 2h1z" clipRule="evenodd" /></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.95-4.22l-1.591 1.591M5.25 12H3m4.22-4.95l-1.591-1.591M12 6a3.75 3.75 0 100 7.5 3.75 3.75 0 000-7.5z" />
+    </svg>
 );
 const MoonIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z" /></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25c0 5.385 4.365 9.75 9.75 9.75 2.138 0 4.127-.69 5.752-1.848z" />
+    </svg>
 );
-const ArcadiaIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.728c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+const ArcadiaIcon = () => ( // Using Sparkles for Arcadia
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456zM16.898 20.624l.259 1.035.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 18l1.036.259a3.375 3.375 0 002.455 2.456z" />
+    </svg>
+);
+const TeaIcon = () => ( // Using PaintBrush for "Tea" theme
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9.53 16.122a3 3 0 00-5.78 1.128 2.25 2.25 0 01-2.4-2.245 4.5 4.5 0 011.13-2.245c.468-.468.92-.92 1.354-1.354m.343-3.746a3 3 0 015.78-1.128 2.25 2.25 0 002.4 2.245 4.5 4.5 0 00-1.13 2.245c-.468.468-.92.92-1.354 1.354m0-4.493c.468.468.92.92 1.354 1.354" />
     </svg>
 );
 const HomeIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor"><path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z" /></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5 mr-2">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h7.5" />
+    </svg>
 );
 const UserIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-6-3a2 2 0 11-4 0 2 2 0 014 0zm-2 4a5 5 0 00-4.546 2.916A5.986 5.986 0 0010 16a5.986 5.986 0 004.546-2.084A5 5 0 0010 11z" clipRule="evenodd" /></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M17.982 18.725A7.488 7.488 0 0012 15.75a7.488 7.488 0 00-5.982 2.975m11.963 0a9 9 0 10-11.963 0m11.963 0A8.966 8.966 0 0112 21a8.966 8.966 0 01-5.982-2.275M15 9.75a3 3 0 11-6 0 3 3 0 016 0z" />
+    </svg>
 );
 const LogoutIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 102 0V4a1 1 0 00-1-1zm10.293 9.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414L14.586 9H7a1 1 0 100 2h7.586l-1.293 1.293z" clipRule="evenodd" /></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
+    </svg>
 );
+
+const ThemeSwitcher = () => {
+    const { theme, setTheme } = useStore();
+    const [isOpen, setIsOpen] = useState(false);
+    const themes = [
+        { name: 'light', icon: <TeaIcon /> },
+        { name: 'dark', icon: <MoonIcon /> },
+        { name: 'arcadia', icon: <ArcadiaIcon /> },
+        { name: 'tea', icon: <SunIcon /> }
+    ];
+    const currentTheme = themes.find(t => t.name === theme);
+
+    return (
+        <div className="relative">
+            <button onClick={() => setIsOpen(!isOpen)} className="w-full flex items-center justify-center p-2 rounded-md bg-inner-component text-secondary hover:text-accent transition-colors duration-200">
+                {currentTheme?.icon}
+                <span className="ml-2 capitalize">{currentTheme?.name} Mode</span>
+            </button>
+            {isOpen && (
+                <div className="absolute bottom-full mb-2 w-full bg-component rounded-md shadow-lg border border-border-medium">
+                    {themes.map(t => (
+                        <button
+                            key={t.name}
+                            onClick={() => {
+                                setTheme(t.name as 'light' | 'dark' | 'arcadia' | 'tea');
+                                setIsOpen(false);
+                            }}
+                            className="w-full flex items-center p-2 text-left text-secondary hover:bg-inner-component hover:text-accent"
+                        >
+                            {t.icon}
+                            <span className="ml-2 capitalize">{t.name}</span>
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+};
 
 const NavLink: React.FC<{ view: ViewType; currentView: ViewType; onClick: () => void; children: React.ReactNode; }> = ({ view, currentView, onClick, children }) => (
     <button onClick={onClick} className={`nav-link w-full text-left transition-colors duration-200 ${currentView === view ? 'button-primary' : 'text-secondary'}`}>
@@ -55,28 +113,32 @@ const NavLink: React.FC<{ view: ViewType; currentView: ViewType; onClick: () => 
     </button>
 );
 
-const SidebarNav: React.FC<{ 
-    currentView: ViewType; 
-    onNavigate: (view: ViewType) => void; 
+import TasksView from './components/views/TasksView';
+
+const SidebarNav: React.FC<{
+    currentView: ViewType;
+    onNavigate: (view: ViewType) => void;
     onGoHome: () => void;
     isCurrentUserAdmin: boolean;
 }> = React.memo(({ currentView, onNavigate, onGoHome, isCurrentUserAdmin }) => {
+    const { t } = useTranslation();
     return (
         <nav className="p-3 space-y-2 flex-1 overflow-y-auto">
-            <button onClick={onGoHome} className="nav-link w-full text-left flex items-center text-secondary"><HomeIcon /> All Projects</button>
+            <button onClick={onGoHome} className="nav-link w-full text-left flex items-center text-secondary"><HomeIcon /> {t('nav.all_projects')}</button>
             <div className="w-full h-px bg-border-light my-2"></div>
-            <NavLink view="dashboard" currentView={currentView} onClick={() => onNavigate('dashboard')}>Dashboard</NavLink>
-            <NavLink view="cabling" currentView={currentView} onClick={() => onNavigate('cabling')}>Cabling</NavLink>
-            <NavLink view="coordination" currentView={currentView} onClick={() => onNavigate('coordination')}>Diagram</NavLink>
-            <NavLink view="rack_builder" currentView={currentView} onClick={() => onNavigate('rack_builder')}>Rack Builder</NavLink>
-            <NavLink view="attachments" currentView={currentView} onClick={() => onNavigate('attachments')}>Attachments</NavLink>
-            <NavLink view="stageplot" currentView={currentView} onClick={() => onNavigate('stageplot')}>Stageplot</NavLink>
-            <NavLink view="summary" currentView={currentView} onClick={() => onNavigate('summary')}>Summary</NavLink>
-            <NavLink view="personnel" currentView={currentView} onClick={() => onNavigate('personnel')}>Personnel</NavLink>
-            <NavLink view="incidents" currentView={currentView} onClick={() => onNavigate('incidents')}>Incidencias</NavLink>
-            <NavLink view="transport" currentView={currentView} onClick={() => onNavigate('transport')}>Transport</NavLink>
-            <NavLink view="save_export" currentView={currentView} onClick={() => onNavigate('save_export')}>Save & Export</NavLink>
-            {isCurrentUserAdmin && <NavLink view="admin_log" currentView={currentView} onClick={() => onNavigate('admin_log')}>Admin Log</NavLink>}
+            <NavLink view="dashboard" currentView={currentView} onClick={() => onNavigate('dashboard')}>{t('nav.dashboard')}</NavLink>
+            <NavLink view="tasks" currentView={currentView} onClick={() => onNavigate('tasks')}>{t('nav.tasks')}</NavLink>
+            <NavLink view="cabling" currentView={currentView} onClick={() => onNavigate('cabling')}>{t('nav.cabling')}</NavLink>
+            <NavLink view="coordination" currentView={currentView} onClick={() => onNavigate('coordination')}>{t('nav.diagram')}</NavLink>
+            <NavLink view="rack_builder" currentView={currentView} onClick={() => onNavigate('rack_builder')}>{t('nav.rack_builder')}</NavLink>
+            <NavLink view="attachments" currentView={currentView} onClick={() => onNavigate('attachments')}>{t('nav.attachments')}</NavLink>
+            <NavLink view="stageplot" currentView={currentView} onClick={() => onNavigate('stageplot')}>{t('nav.stageplot')}</NavLink>
+            <NavLink view="summary" currentView={currentView} onClick={() => onNavigate('summary')}>{t('nav.summary')}</NavLink>
+            <NavLink view="personnel" currentView={currentView} onClick={() => onNavigate('personnel')}>{t('nav.personnel')}</NavLink>
+            <NavLink view="incidents" currentView={currentView} onClick={() => onNavigate('incidents')}>{t('nav.incidents')}</NavLink>
+            <NavLink view="transport" currentView={currentView} onClick={() => onNavigate('transport')}>{t('nav.transport')}</NavLink>
+            <NavLink view="save_export" currentView={currentView} onClick={() => onNavigate('save_export')}>{t('nav.save_export')}</NavLink>
+            {isCurrentUserAdmin && <NavLink view="admin_log" currentView={currentView} onClick={() => onNavigate('admin_log')}>{t('nav.admin_log')}</NavLink>}
         </nav>
     );
 });
@@ -84,7 +146,10 @@ const SidebarNav: React.FC<{
 const ProjectEditorView: React.FC = () => {
     const [currentView, setCurrentView] = useState<ViewType>('dashboard');
     const [isSidebarOpen, setSidebarOpen] = useState(false);
-    const { theme, toggleTheme, setActiveProjectId, eventData, addToast, currentUser, isCurrentUserAdmin } = useStore();
+    const { setActiveProjectId, eventData, addToast, currentUser, isCurrentUserAdmin, currentUserTechnician, saveProject } = useStore();
+    const [isEditProfileModalOpen, setIsEditProfileModalOpen] = useState(false);
+
+    
 
     const handleLogout = async () => {
         try {
@@ -100,9 +165,21 @@ const ProjectEditorView: React.FC = () => {
         setSidebarOpen(false);
     };
 
+    const handleSaveProfile = async (data: Partial<Technician>) => {
+        if (!currentUser) return;
+        try {
+            await setDoc(doc(db, 'technicians', currentUser.uid), data, { merge: true });
+            addToast('Profile updated successfully!', 'success');
+            setIsEditProfileModalOpen(false);
+        } catch (error) {
+            addToast('Failed to update profile.', 'error');
+        }
+    };
+
     const renderView = () => {
         switch (currentView) {
             case 'dashboard': return <DashboardView />;
+            case 'tasks': return <TasksView />;
             case 'cabling': return <EquipmentView />;
             case 'coordination': return <DiagramView />;
             case 'rack_builder': return <RackBuilderView />;
@@ -138,11 +215,9 @@ const ProjectEditorView: React.FC = () => {
                             <UserIcon />
                             <span className="text-sm font-medium text-secondary truncate" title={currentUser?.email || 'User'}>{currentUser?.email || 'User'}</span>
                         </div>
+                        <button onClick={() => setIsEditProfileModalOpen(true)} className="text-xs font-semibold text-accent hover:underline">Edit Profile</button>
                     </div>
-                    <button onClick={toggleTheme} className="w-full flex items-center justify-center p-2 rounded-md bg-inner-component text-secondary hover:text-accent transition-colors duration-200">
-                        {theme === 'light' ? <MoonIcon /> : theme === 'dark' ? <ArcadiaIcon /> : <SunIcon />}
-                        <span className="ml-2 capitalize">{theme === 'light' ? 'Dark' : theme === 'dark' ? 'Arcadia' : 'Light'} Mode</span>
-                    </button>
+                    <ThemeSwitcher />
                 </div>
             </div>
             <main className="flex-1 flex flex-col overflow-y-auto">
@@ -152,6 +227,7 @@ const ProjectEditorView: React.FC = () => {
                     </button>
                     <div className="flex-grow"></div>
                     <div className="flex items-center gap-4">
+                        <button onClick={() => saveProject(true)} className="button-primary">Save Project</button>
                         <NotificationBell />
                         <button onClick={handleLogout} className="p-2 rounded-full text-secondary hover:bg-red-500 hover:text-white transition-colors" title="Logout"><LogoutIcon /></button>
                     </div>
@@ -170,12 +246,21 @@ const ProjectEditorView: React.FC = () => {
                     </AnimatePresence>
                 </div>
             </main>
+            {isEditProfileModalOpen && (
+                <Modal isOpen={isEditProfileModalOpen} onClose={() => setIsEditProfileModalOpen(false)} title="Edit Your Profile">
+                    <TechnicianForm 
+                        technician={currentUserTechnician}
+                        onSave={handleSaveProfile}
+                        onClose={() => setIsEditProfileModalOpen(false)}
+                    />
+                </Modal>
+            )}
         </div>
     );
 };
 
 const AppRouter: React.FC = () => {
-    const { activeProjectId, currentUser, isLoadingAuth } = useStore();
+    const { activeProjectId, currentUser, isLoadingAuth, currentUserTechnician, currentGlobalView, isCurrentUserAdmin } = useStore();
 
     if (isLoadingAuth) {
         return (
@@ -188,15 +273,33 @@ const AppRouter: React.FC = () => {
     if (!currentUser) {
         return <AuthView />;
     }
+
+    // Admins can bypass the technician form requirement.
+    if (!isCurrentUserAdmin && !currentUserTechnician) {
+        return <TechnicianForm />;
+    }
+
+    let view;
+    if (activeProjectId) {
+        view = <ProjectEditorView />;
+    } else {
+        switch (currentGlobalView) {
+            case 'technicians':
+                view = isCurrentUserAdmin ? <TechniciansView /> : <ProjectsView />;
+                break;
+            case 'projects':
+            default:
+                view = <ProjectsView />;
+        }
+    }
     
     return (
         <>
-            {activeProjectId ? <ProjectEditorView /> : <ProjectsView />}
+            {view}
             <ToastContainer />
         </>
     );
 };
-
 const App: React.FC = () => {
     return (
         <>

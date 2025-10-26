@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import type { EquipmentItem, Units } from '../../types';
 import { isUnits } from '../../types';
 import Card from '../common/Card';
@@ -59,7 +59,17 @@ const EquipmentView: React.FC = () => {
     if (Object.keys(equipment).length === 0) {
         return <Card><h2 className="text-2xl font-bold mb-4 neon-accent">Equipment Inventory</h2><p>Loading data...</p></Card>;
     }
-    const mainTabs = Object.keys(equipment);
+    const orderedTabs = [
+        'CABLES',
+        'MICROFONIA',
+        'PIES Y CLAMP',
+        'RF',
+        'COMPUTERS/LICENSES',
+        'RIGGING',
+        'MISCELANEA',
+        'CONSUMIBLES'
+    ];
+    const mainTabs = orderedTabs.filter(tab => equipment[tab]);
     const [activeMainTab, setActiveMainTab] = useState(mainTabs[0]);
     const [searchTerm, setSearchTerm] = useState('');
     const [activeSubCat, setActiveSubCat] = useState('All');
@@ -106,9 +116,50 @@ const EquipmentView: React.FC = () => {
     
     const subCategoriesForCurrentTab = Object.keys(equipment[activeMainTab]);
 
-    const filteredSubCategories = Object.entries(equipment[activeMainTab])
-        .filter(([subCategoryName]) => activeSubCat === 'All' || subCategoryName === activeSubCat)
-        .map(([subCategoryName, items]) => {
+    const subCategoryOrder: { [key: string]: string[] } = {
+        'CABLES': [
+            'CABLE XLR',
+            'MANGUERAS XLR/LITTON/JACK',
+            'CORRIENTE',
+            'CARATULAS',
+            'SPEAKON',
+            'MADI/ETHERNET/OPTOCORE',
+            'ADAPTADORES',
+            'SOCAPEX',
+            'CABLE VEAM Y MIXTOS'
+        ],
+        'MICROFONIA': [
+            'SHURE',
+            'SENNHEISER',
+            'AKG',
+            'DPA',
+            'NEUMANN',
+            'AUDIOTECHNICA',
+            'SE ELECTRONICS',
+            'BEYERDYNAMIC',
+            'ELECTROVOICE',
+            'TELEFUNKEN',
+            'EARTHWORKS',
+            'CROWN',
+            'MIC. DE CONTACTO',
+            'CAJAS DE INYECCIÓN',
+            'VARIOS'
+        ],
+        'PIES Y CLAMP': ['PIES', 'PIES RECTOS Y BASES', 'CLAMP'],
+        'RF': ['COAXIAL'],
+        'COMPUTERS/LICENSES': ['COMPUTERS', 'LICENSES', 'ACCESORIOS'],
+        'RIGGING': ['MOTORES', 'CONTROL DE MOTORES', 'BEAMCLAMP', 'ACCESORIOS'],
+        'MISCELANEA': ['VARIOS'],
+        'CONSUMIBLES': ['CINTAS', 'GUIRIS']
+    };
+
+    const orderedSubCats = subCategoryOrder[activeMainTab] || Object.keys(equipment[activeMainTab]);
+
+    const filteredSubCategories = orderedSubCats
+        .filter(subCategoryName => equipment[activeMainTab][subCategoryName])
+        .filter(subCategoryName => activeSubCat === 'All' || subCategoryName === activeSubCat)
+        .map(subCategoryName => {
+            const items = equipment[activeMainTab][subCategoryName];
             const filteredItems = items.filter(item =>
                 item.name.toLowerCase().includes(searchTerm.toLowerCase())
             );

@@ -14,7 +14,9 @@ export type ViewType =
   | 'personnel'
   | 'incidents'
   | 'transport'
-  | 'admin_log';
+  | 'tasks'
+  | 'admin_log'
+  | 'technicians';
 
 // For AppContext.tsx and others
 export interface Project {
@@ -24,8 +26,25 @@ export interface Project {
   ownerId: string;
   ownerEmail: string;
   isArchived?: boolean;
-  archivedAt?: number;
   data: ProjectState;
+
+}
+
+export interface Technician {
+  id: string; // Corresponds to user UID
+  firstName: string;
+  lastName: string;
+  dob: string; // Date of birth
+  dni: string;
+  city: string;
+  phoneNumber: string;
+  heightCertification: boolean;
+  drivingLicense: boolean;
+  forkliftLicense: boolean;
+  liftLicense: boolean;
+  willingToDrive: boolean;
+  email: string;
+  photoURL?: string;
 }
 
 export interface Incident {
@@ -52,6 +71,18 @@ export interface ActivityLog {
   action: string;
 }
 
+export type TaskStatus = 'To Do' | 'In Progress' | 'Done';
+
+export interface Task {
+  id: string;
+  title: string;
+  assigneeId: string;
+  assigneeName: string;
+  status: TaskStatus;
+  createdAt: number;
+  dueDate?: string;
+}
+
 export interface ProjectState {
   eventData: EventDetails;
   equipment: Equipment;
@@ -68,6 +99,9 @@ export interface ProjectState {
   transport: TransportItem[];
   transportObservations: string;
   activityLog: ActivityLog[];
+  tasks: Task[];
+  summary: string;
+  materialListPdf?: { name: string; url: string; type: 'pdf' } | null;
 }
 
 export interface AppContextType {
@@ -154,6 +188,7 @@ export interface StaffMember {
   role: string;
   email?: string;
   color?: string;
+  photoURL?: string;
 }
 
 export interface TimeLog {
@@ -169,6 +204,7 @@ export interface ChatMessage {
   authorName: string;
   text: string;
   timestamp: number;
+  mentions?: string[];
 }
 
 export type Units = {
@@ -201,6 +237,13 @@ export interface RackEquipmentItem {
   color: string;
   column: 'left' | 'right';
   slot: 'full' | 'left' | 'right';
+  // New properties for schematic rendering
+  brand?: string;
+  model?: string;
+  hasScreen?: boolean;
+  knobCount?: number;
+  buttonCount?: number;
+  hasVents?: boolean;
 }
 
 export interface Rack {

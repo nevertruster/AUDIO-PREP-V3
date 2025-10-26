@@ -42,7 +42,7 @@ const AccessCodeCard = memo(() => {
         <Card>
             <h2 className="text-xl font-bold mb-4 text-primary">Project Access Code</h2>
             <div className="flex justify-between items-center">
-                <p className="text-3xl font-bold text-accent">{activeProject.data.accessCode || 'N/A'}</p>
+                <p className="text-3xl font-bold text-accent">{activeProject.accessCode || 'N/A'}</p>
                 <Button onClick={() => setIsModalOpen(true)}>Change Code</Button>
             </div>
 

@@ -1,0 +1,26 @@
+{
+  "projects": {
+    "title": "Proyectos Colaborativos",
+    "subtitle": "Todos los proyectos son visibles para todos. ¡Entra y colabora!",
+    "search_label": "Buscar Proyectos",
+    "search_placeholder": "Introduce el nombre del proyecto para filtrar...",
+    "create_new": "Crear Nuevo Proyecto",
+    "technician_database": "Base de Datos de Técnicos"
+  },
+  "nav": {
+    "all_projects": "Todos los Proyectos",
+    "dashboard": "Dashboard",
+    "tasks": "Tareas",
+    "cabling": "Cableado",
+    "diagram": "Diagrama",
+    "rack_builder": "Montaje de Rack",
+    "attachments": "Adjuntos",
+    "stageplot": "Stageplot",
+    "summary": "Resumen",
+    "personnel": "Personal",
+    "incidents": "Incidencias",
+    "transport": "Transporte",
+    "save_export": "Guardar y Exportar",
+    "admin_log": "Log de Admin"
+  }
+}

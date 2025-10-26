@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import useStore from '../../store/useStore';
 import Card from '../common/Card';
 import Button from '../common/Button';
@@ -21,8 +22,23 @@ const LogoutIcon = () => (
 );
 
 
+
+
+
+const FinishedIcon = () => (
+    <div 
+        className="absolute top-3 right-3" 
+        title="Finished"
+    >
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-7 h-7 text-green-500">
+          <path fillRule="evenodd" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12zm13.36-1.814a.75.75 0 10-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 00-1.06 1.06l2.25 2.25a.75.75 0 001.14-.094l3.75-5.25z" clipRule="evenodd" />
+        </svg>
+    </div>
+);
+
 const ProjectsView: React.FC = () => {
-    const { projects, selectProject, createProject, deleteProject, archiveProject, unarchiveProject, recoverProject, currentUser, projectTemplates, pendingProjectAccess, setPendingProjectAccess, addToast, setGrantedAccessProjects, deletedProjects } = useStore();
+    const { t } = useTranslation();
+    const { projects, selectProject, createProject, deleteProject, archiveProject, unarchiveProject, recoverProject, currentUser, projectTemplates, pendingProjectAccess, setPendingProjectAccess, addToast, setGrantedAccessProjects, deletedProjects, setCurrentGlobalView } = useStore();
     const [projectToDelete, setProjectToDelete] = useState<string | null>(null);
     const [isCreateModalOpen, setCreateModalOpen] = useState(false);
     const [accessCodeInput, setAccessCodeInput] = useState('');
@@ -73,71 +89,80 @@ const ProjectsView: React.FC = () => {
                     <LogoutIcon />
                 </button>
                 <Logo className="h-48 w-auto mx-auto" />
-                <h1 className="text-4xl font-bold mt-4 text-primary">Collaborative Projects</h1>
-                <p className="text-secondary mt-2">All projects are visible to everyone. Jump in and collaborate!</p>
+                <h1 className="text-4xl font-bold mt-4 text-primary">{t('projects.title')}</h1>
+                {isCurrentUserAdmin && <Button onClick={() => setCurrentGlobalView('technicians')}>{t('projects.technician_database')}</Button>}
+                <p className="text-secondary mt-2">{t('projects.subtitle')}</p>
             </header>
 
             <div className="max-w-5xl mx-auto">
                 <div className="mb-8 grid grid-cols-1 md:grid-cols-3 items-end gap-4">
                     <div className="md:col-span-2">
                         <Input 
-                            label="Search Projects"
+                            label={t('projects.search_label')}
                             name="search"
-                            placeholder="Enter project name to filter..."
+                            placeholder={t('projects.search_placeholder')}
                             value={searchTerm}
                             onChange={e => setSearchTerm(e.target.value)}
                         />
                     </div>
                     <div className="text-center md:text-left">
-                        {isCurrentUserAdmin && <Button onClick={() => setCreateModalOpen(true)}>Create New Project</Button>}
+                        {isCurrentUserAdmin && <Button onClick={() => setCreateModalOpen(true)}>{t('projects.create_new')}</Button>}
                     </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {activeProjects.map(project => (
-                        <div key={project.id} className="bg-component rounded-lg shadow-lg hover:shadow-2xl transition-shadow duration-300 flex flex-col group">
-                            <div className="p-6 flex-1 cursor-pointer min-w-0" onClick={() => selectProject(project.id)}>
-                                <h2 className="text-xl font-bold text-primary truncate" title={project.name}>{project.name}</h2>
-                                <p className="text-xs text-secondary mt-2">
-                                    Last modified: {new Date(project.lastModified).toLocaleString('es-ES')}
-                                </p>
-                                <p className="text-xs text-secondary mt-1 flex items-center" title={`Created by ${project.ownerEmail}`}>
-                                    <UserIcon /> {project.ownerEmail}
-                                </p>
+                    {activeProjects.map(project => {
+                        const today = new Date();
+                        today.setHours(0, 0, 0, 0);
+                        const showDate = new Date(project.data.eventData.showDate);
+                        const isFinished = showDate < today;
+
+                        return (
+                            <div key={project.id} className={`relative bg-component rounded-lg shadow-lg hover:shadow-2xl transition-all duration-300 flex flex-col group ${isFinished ? 'opacity-70 !bg-inner-component' : ''}`}>
+                                {isFinished && <FinishedIcon />}
+                                <div className="p-6 flex-1 cursor-pointer min-w-0" onClick={() => selectProject(project.id)}>
+                                    <h2 className="text-xl font-bold text-primary truncate" title={project.name}>{project.name}</h2>
+                                    <p className="text-xs text-secondary mt-2">
+                                        Last modified: {new Date(project.lastModified).toLocaleString('es-ES')}
+                                    </p>
+                                    <p className="text-xs text-secondary mt-1 flex items-center" title={`Created by ${project.ownerEmail}`}>
+                                        <UserIcon /> {project.ownerEmail}
+                                    </p>
+                                </div>
+                                <div className="p-3 bg-inner-component border-t border-component rounded-b-lg flex items-center gap-2">
+                                     <button
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            if(isCurrentUserAdmin) {
+                                                archiveProject(project.id);
+                                            } else {
+                                                alert("Only admins can archive projects.");
+                                            }
+                                        }}
+                                        className={`w-1/2 text-center text-xs font-semibold transition-opacity ${isCurrentUserAdmin ? 'text-accent hover:text-blue-400 opacity-70 hover:opacity-100' : 'text-gray-400 cursor-not-allowed opacity-50'}`}
+                                        title={isCurrentUserAdmin ? "Archive Project" : "Only admins can archive"}
+                                    >
+                                        Archive
+                                    </button>
+                                    <div className="w-px h-4 bg-border-medium"></div>
+                                    <button
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            if(isCurrentUserAdmin) {
+                                                setProjectToDelete(project.id);
+                                            } else {
+                                                alert("Only admins can delete projects.");
+                                            }
+                                        }}
+                                        className={`w-1/2 text-center text-xs font-semibold transition-opacity ${isCurrentUserAdmin ? 'text-red-500 hover:text-red-700 opacity-70 hover:opacity-100' : 'text-gray-400 cursor-not-allowed opacity-50'}`}
+                                        title={isCurrentUserAdmin ? "Delete Project" : "Only admins can delete"}
+                                    >
+                                        Delete
+                                    </button>
+                                </div>
                             </div>
-                            <div className="p-3 bg-inner-component border-t border-component rounded-b-lg flex items-center gap-2">
-                                 <button
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        if(isCurrentUserAdmin) {
-                                            archiveProject(project.id);
-                                        } else {
-                                            alert("Only admins can archive projects.");
-                                        }
-                                    }}
-                                    className={`w-1/2 text-center text-xs font-semibold transition-opacity ${isCurrentUserAdmin ? 'text-accent hover:text-blue-400 opacity-70 hover:opacity-100' : 'text-gray-400 cursor-not-allowed opacity-50'}`}
-                                    title={isCurrentUserAdmin ? "Archive Project" : "Only admins can archive"}
-                                >
-                                    Archive
-                                </button>
-                                <div className="w-px h-4 bg-border-medium"></div>
-                                <button
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        if(isCurrentUserAdmin) {
-                                            setProjectToDelete(project.id);
-                                        } else {
-                                            alert("Only admins can delete projects.");
-                                        }
-                                    }}
-                                    className={`w-1/2 text-center text-xs font-semibold transition-opacity ${isCurrentUserAdmin ? 'text-red-500 hover:text-red-700 opacity-70 hover:opacity-100' : 'text-gray-400 cursor-not-allowed opacity-50'}`}
-                                    title={isCurrentUserAdmin ? "Delete Project" : "Only admins can delete"}
-                                >
-                                    Delete
-                                </button>
-                            </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
                  {projects.length === 0 && (
                      <div className="text-center py-16 px-6 bg-inner-component rounded-lg border-2 border-dashed border-component mt-8">
@@ -260,7 +285,10 @@ const ProjectsView: React.FC = () => {
                             }
                         }}
                     />
-                    <div className="mt-6 text-right">
+                    <div className="mt-6 flex justify-end gap-4">
+                        <Button onClick={() => setPendingProjectAccess(null)} className="!bg-gray-500 hover:!bg-gray-600">
+                            Cancel
+                        </Button>
                         <Button onClick={() => {
                             pendingProjectAccess.callback(accessCodeInput);
                             setAccessCodeInput('');

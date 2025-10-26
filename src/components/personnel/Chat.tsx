@@ -3,8 +3,27 @@ import useStore from '../../store/useStore';
 import type { ChatMessage } from '../../types';
 import Button from '../common/Button';
 
+const MessageRenderer: React.FC<{ text: string, currentUser?: any }> = ({ text, currentUser }) => {
+    const parts = text.split(/(@[\w\s]+)/g);
+    return (
+        <p className="text-sm" style={{ color: 'inherit' }}>
+            {parts.map((part, i) => {
+                if (part.startsWith('@')) {
+                    const isCurrentUserMention = currentUser && part.substring(1) === (currentUser.displayName || currentUser.email);
+                    return (
+                        <strong key={i} className={`rounded px-1 ${isCurrentUserMention ? 'bg-yellow-400 text-black' : 'text-accent'}`}>
+                            {part}
+                        </strong>
+                    );
+                }
+                return part;
+            })}
+        </p>
+    );
+};
+
 const Chat: React.FC = () => {
-    const { chatMessages, setChatMessages, currentUser, addNotification, activeProjectId } = useStore();
+    const { chatMessages, setChatMessages, currentUser, addNotification, activeProjectId, staff } = useStore();
     const [newMessage, setNewMessage] = useState('');
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -19,23 +38,42 @@ const Chat: React.FC = () => {
     const handleSendMessage = () => {
         if (!newMessage.trim() || !currentUser) return;
 
+        const mentionRegex = /@([\w\s]+)/g;
+        const mentions = new Set<string>();
+        let match;
+        while ((match = mentionRegex.exec(newMessage)) !== null) {
+            const mentionedName = match[1].trim();
+            const mentionedUser = staff.find(s => s.name === mentionedName);
+            if (mentionedUser && mentionedUser.id !== currentUser.uid) {
+                mentions.add(mentionedUser.id);
+            }
+        }
+
         const message: ChatMessage = {
             id: Date.now().toString(),
             authorId: currentUser.uid,
             authorName: currentUser.displayName || currentUser.email || 'Anonymous',
             text: newMessage.trim(),
             timestamp: Date.now(),
+            mentions: Array.from(mentions),
         };
+
+        // Create notifications for mentioned users
+        mentions.forEach(userId => {
+            addNotification({
+                message: `${message.authorName} mentioned you in the project chat.`,
+                projectId: activeProjectId || '',
+                link: '/personnel',
+                forUserId: userId, // Assuming addNotification can handle this
+            });
+        });
 
         setChatMessages(prev => [...prev, message]);
         setNewMessage('');
-        if (activeProjectId) {
-            addNotification({
-                message: `New message from ${message.authorName}: "${message.text.substring(0, 30)}..."`,
-                projectId: activeProjectId,
-                link: '/personnel'
-            });
-        }
+    };
+    
+    const handleMentionClick = (name: string) => {
+        setNewMessage(prev => `${prev}@${name} `);
     };
 
     return (
@@ -46,8 +84,8 @@ const Chat: React.FC = () => {
                     const isCurrentUser = msg.authorId === currentUser?.uid;
                     return (
                         <div key={msg.id} className={`flex flex-col ${isCurrentUser ? 'items-end' : 'items-start'}`}>
-                            <div className={`max-w-xs p-3 rounded-lg ${isCurrentUser ? 'bg-accent text-white' : 'bg-component'}`}>
-                                <p className="text-sm" style={{ color: isCurrentUser ? 'white' : 'var(--text-dark)' }}>{msg.text}</p>
+                            <div className={`max-w-xs p-3 rounded-lg ${isCurrentUser ? 'bg-accent text-white' : 'bg-component'}`} style={{color: isCurrentUser ? 'white' : 'var(--text-dark)'}}>
+                               <MessageRenderer text={msg.text} currentUser={currentUser} />
                             </div>
                             <p className="text-xs text-secondary mt-1 px-1">
                                 {isCurrentUser ? 'You' : msg.authorName} - {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -57,16 +95,34 @@ const Chat: React.FC = () => {
                 })}
                 <div ref={messagesEndRef} />
             </div>
-            <div className="flex bg-inner-component p-2 rounded-b-lg">
-                <input 
-                    type="text"
-                    value={newMessage}
-                    onChange={e => setNewMessage(e.target.value)}
-                    onKeyPress={e => e.key === 'Enter' && handleSendMessage()}
-                    placeholder="Type a message..."
-                    className="w-full input-field"
-                />
-                <Button onClick={handleSendMessage} className="ml-2">Send</Button>
+            <div className="p-2 bg-inner-component">
+                <div className="flex flex-wrap gap-2 mb-2">
+                    {staff.filter(s => s.id !== currentUser?.uid).map(s => (
+                        <button 
+                            key={s.id}
+                            onClick={() => handleMentionClick(s.name)}
+                            className="flex items-center gap-1.5 bg-component hover:bg-accent hover:text-white text-xs text-secondary px-2 py-1 rounded-full transition-colors"
+                        >
+                            {s.photoURL ? (
+                                <img src={s.photoURL} className="w-4 h-4 rounded-full"/>
+                            ) : (
+                                <div className="w-4 h-4 rounded-full" style={{backgroundColor: s.color || '#6b7280'}}></div>
+                            )}
+                            {s.name}
+                        </button>
+                    ))}
+                </div>
+                <div className="flex">
+                    <input 
+                        type="text"
+                        value={newMessage}
+                        onChange={e => setNewMessage(e.target.value)}
+                        onKeyPress={e => e.key === 'Enter' && handleSendMessage()}
+                        placeholder="Type a message... @mention someone"
+                        className="w-full input-field"
+                    />
+                    <Button onClick={handleSendMessage} className="ml-2">Send</Button>
+                </div>
             </div>
         </div>
     );

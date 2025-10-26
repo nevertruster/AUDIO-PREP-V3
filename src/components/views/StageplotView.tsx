@@ -31,14 +31,14 @@ const getContrastingTextColor = (hex: string): string => {
 };
 
 const SparkleIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" viewBox="0 0 20 20" fill="currentColor">
-        <path fillRule="evenodd" d="M10 3a1 1 0 011 1v2.155l1.446-.834a1 1 0 011.108 1.664l-1.446.834V10a1 1 0 11-2 0V7.82l-1.446-.834a1 1 0 01-1.108-1.664L9 5.155V4a1 1 0 011-1zm-4.133 9.397a1 1 0 011.108-1.664l1.446.834V10a1 1 0 112 0v2.155l1.446-.834a1 1 0 111.108 1.664l-1.446.834V16a1 1 0 11-2 0v-2.18l-1.446.834a1 1 0 01-1.108-1.664L8.867 12.3S7.42 13.134 5.867 12.3zM16 5a1 1 0 011-1h2a1 1 0 110 2h-2a1 1 0 01-1-1zM1 5a1 1 0 011-1h2a1 1 0 110 2H2a1 1 0 01-1-1zM16 15a1 1 0 011-1h2a1 1 0 110 2h-2a1 1 0 01-1-1zM1 15a1 1 0 011-1h2a1 1 0 110 2H2a1 1 0 01-1-1z" clipRule="evenodd" />
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4 mr-1">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456zM16.898 20.624l.259 1.035.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 18l1.036.259a3.375 3.375 0 002.455 2.456z" />
     </svg>
 );
 
 const BandIconSVG = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" className="h-full w-full" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-full w-full">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m-7.5-2.962a3.75 3.75 0 015.74-2.082m-1.747 2.082a3.75 3.75 0 01-5.74-2.082m1.747 2.082L12 18.72m-3.741-.479a9.094 9.094 0 01-3.741.479m-.428 0a9.093 9.093 0 01-3.741-.479m0 0a3 3 0 013.741-2.72m-3.741 2.72a3 3 0 01-3.741-2.72M12 18.72v-3.75m0 0a3.75 3.75 0 013.75-3.75M12 15V5.25m-3.75 5.25v3.75m0-3.75a3.75 3.75 0 01-3.75-3.75M12 5.25v-1.5m-3.75 3v-1.5m6 0v-1.5m-3.75 3v-1.5m-3.75-3.75a3.75 3.75 0 013.75-3.75m6 0a3.75 3.75 0 013.75 3.75M12 3v1.5m-3.75 1.5v-1.5m3.75 1.5v-1.5" />
     </svg>
 );
 
@@ -71,6 +71,7 @@ const StageplotView: React.FC = () => {
     const [isGeneratingLayout, setIsGeneratingLayout] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const svgRef = useRef<SVGSVGElement>(null);
+    const lastTap = useRef(0);
 
     const handleSaveAsPng = async () => {
         if (!svgRef.current) {
@@ -79,23 +80,53 @@ const StageplotView: React.FC = () => {
         }
         setIsSaving(true);
         try {
-            const canvas = await html2canvas(svgRef.current, { 
-                logging: false,
-                useCORS: true,
-                backgroundColor: '#111827' // Match canvas background
-            });
-            const image = canvas.toDataURL('image/png');
-            const link = document.createElement('a');
-            link.href = image;
-            link.download = `${activeBand?.name || 'stageplot'}.png`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            addToast('Stage plot saved as PNG!', 'success');
+            const svgElement = svgRef.current;
+            const svgString = new XMLSerializer().serializeToString(svgElement);
+
+            // Create a canvas element
+            const canvas = document.createElement('canvas');
+            canvas.width = svgElement.viewBox.baseVal.width;
+            canvas.height = svgElement.viewBox.baseVal.height;
+            const ctx = canvas.getContext('2d');
+
+            if (!ctx) {
+                throw new Error('Could not get canvas context');
+            }
+
+            // Create an image from the SVG string
+            const img = new Image();
+            const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(svgBlob);
+
+            img.onload = () => {
+                // Draw the image onto the canvas
+                ctx.drawImage(img, 0, 0);
+                URL.revokeObjectURL(url);
+
+                // Trigger download
+                const image = canvas.toDataURL('image/png');
+                const link = document.createElement('a');
+                link.href = image;
+                link.download = `${activeBand?.name || 'stageplot'}.png`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                addToast('Stage plot saved as PNG!', 'success');
+                setIsSaving(false);
+            };
+
+            img.onerror = (err) => {
+                URL.revokeObjectURL(url);
+                console.error('Image loading error:', err);
+                addToast('Failed to load SVG as an image.', 'error');
+                setIsSaving(false);
+            };
+
+            img.src = url;
+
         } catch (err) {
             console.error(err);
             addToast('Failed to save stage plot as PNG.', 'error');
-        } finally {
             setIsSaving(false);
         }
     };
@@ -163,22 +194,35 @@ const StageplotView: React.FC = () => {
         updateBand(activeBandId, b => ({ ...b, elements: b.elements.map(el => el.id === id ? { ...el, ...props } : el) }), fromHistory);
     };
 
-    const getSVGPoint = (e: React.MouseEvent): { x: number, y: number } => {
+    const getSVGPoint = (e: React.MouseEvent | React.PointerEvent): { x: number, y: number } => {
         const svg = svgRef.current; if (!svg) return { x: 0, y: 0 };
         let pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
         const ctm = svg.getScreenCTM();
         return ctm ? pt.matrixTransform(ctm.inverse()) : pt;
     };
 
-    const handleMouseDown = (e: React.MouseEvent, id: number) => {
+    const handlePointerDown = (e: React.PointerEvent, id: number) => {
         e.stopPropagation();
         setSelectedElementId(id);
+
+        const now = Date.now();
+        const DOUBLE_TAP_DELAY = 300;
+        if (now - lastTap.current < DOUBLE_TAP_DELAY) {
+            const el = activeBand?.elements.find(s => s.id === id);
+            if (el) {
+                setEditingElement({ id: el.id, text: el.label });
+                setDragging(null); 
+                return; 
+            }
+        }
+        lastTap.current = now;
+
         const pt = getSVGPoint(e);
         const el = activeBand?.elements.find(el => el.id === id);
         if (el) setDragging({ id, offsetX: pt.x - el.x, offsetY: pt.y - el.y });
     };
     
-    const handleResizeMouseDown = (e: React.MouseEvent, element: StagePlotElement) => {
+    const handleResizePointerDown = (e: React.PointerEvent, element: StagePlotElement) => {
         e.stopPropagation();
         const pt = getSVGPoint(e);
         setResizing({
@@ -190,7 +234,7 @@ const StageplotView: React.FC = () => {
         });
     };
 
-    const handleMouseMove = (e: React.MouseEvent) => {
+    const handlePointerMove = (e: React.MouseEvent) => {
         if (!activeBand) return;
         if (dragging) {
             e.preventDefault();
@@ -220,7 +264,7 @@ const StageplotView: React.FC = () => {
         }
     };
     
-    const handleMouseUp = () => {
+    const handlePointerUp = () => {
         if (dragging || resizing) {
             // When the drag/resize is finished, we set the state properly to create a history entry.
             setStageplotState(stageplotHistory.present);
@@ -229,7 +273,7 @@ const StageplotView: React.FC = () => {
         setResizing(null);
     };
     
-    const handleDoubleClick = (e: React.MouseEvent, el: StagePlotElement) => { e.stopPropagation(); setEditingElement({ id: el.id, text: el.label }); };
+    
 
     const handleTextBlur = () => {
         if (editingElement && activeBandId) {
@@ -562,10 +606,10 @@ ${JSON.stringify(activeBand.channels.filter(c => c.instrument))}`;
                                             <Button onClick={handleRemoveReference} className="text-xs py-1 !bg-red-600 hover:!bg-red-700">
                                                 Remove
                                             </Button>
-                                            <Button onClick={handleAnalyzeChannelList} disabled={isAnalyzing} className="text-xs py-1 !bg-purple-600 hover:!bg-purple-500 flex items-center">
+                                            <Button onClick={handleAnalyzeChannelList} disabled={isAnalyzing} className="text-xs py-1 flex items-center">
                                                 {isAnalyzing ? 'Analyzing...' : <><SparkleIcon /> Analyze List</>}
                                             </Button>
-                                            <Button onClick={handleGenerateStagePlotLayout} disabled={isGeneratingLayout} className="text-xs py-1 !bg-blue-600 hover:!bg-blue-500 flex items-center">
+                                            <Button onClick={handleGenerateStagePlotLayout} disabled={isGeneratingLayout} className="text-xs py-1 flex items-center">
                                                 {isGeneratingLayout ? 'Generating...' : <><SparkleIcon /> Gen. Layout</>}
                                             </Button>
                                         </>
@@ -594,8 +638,8 @@ ${JSON.stringify(activeBand.channels.filter(c => c.instrument))}`;
                             
                             <div className="flex flex-1 gap-4 min-h-0">
                                 <ElementPalette onAddElement={addElement} />
-                                <div className="relative w-full flex-1 bg-canvas rounded-md overflow-hidden" onClick={() => setSelectedElementId(null)}>
-                                    <svg ref={svgRef} className="w-full h-full" viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}>
+                                <div className="relative w-full flex-1 bg-canvas rounded-md overflow-auto" onClick={() => setSelectedElementId(null)}>
+                                    <svg ref={svgRef} className="w-full h-full" style={{ touchAction: 'none' }} viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerLeave={handlePointerUp}>
                                         <defs>
                                             <pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse">
                                                 <path d="M 100 0 L 0 0 0 100" fill="none" stroke="var(--stageplot-grid-stroke)" strokeWidth="1"/>
@@ -612,9 +656,8 @@ ${JSON.stringify(activeBand.channels.filter(c => c.instrument))}`;
                                                 key={el.id}
                                                 element={el}
                                                 isSelected={selectedElementId === el.id}
-                                                onMouseDown={handleMouseDown}
-                                                onDoubleClick={handleDoubleClick}
-                                                onResizeMouseDown={handleResizeMouseDown}
+                                                onPointerDown={handlePointerDown}
+                                                onResizePointerDown={handleResizePointerDown}
                                                 getContrastingTextColor={getContrastingTextColor}
                                             />
                                         ))}

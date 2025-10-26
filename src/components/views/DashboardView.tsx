@@ -7,29 +7,67 @@ import Input from '../common/Input';
 import ContactsCard from '../dashboard/ContactsCard';
 import LocationCard from '../dashboard/LocationCard';
 import AccessCodeCard from '../dashboard/AccessCodeCard';
+import MaterialListCard from '../dashboard/MaterialListCard';
+
+import SelectTeamLeadModal from '../dashboard/SelectTeamLeadModal';
+import Button from '../common/Button';
 
 const EventDetailsCard: React.FC = () => {
-    const { eventData, setEventData } = useStore();
+    const { eventData, setEventData, technicians, isCurrentUserAdmin } = useStore();
+    const [isTeamLeadModalOpen, setIsTeamLeadModalOpen] = useState(false);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         setEventData(prev => ({...prev, [e.target.name]: e.target.value}));
     };
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const showDate = new Date(eventData.showDate);
+    const isFinished = showDate < today;
 
     return (
         <Card>
             <h2 className="text-xl font-bold mb-4 text-primary">Event Details</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input label="Event Name" name="name" value={eventData.name} onChange={handleChange} />
-                <Input label="Location" name="location" value={eventData.location} onChange={handleChange} />
-                <Input label="Team Lead" name="teamLead" value={eventData.teamLead} onChange={handleChange} />
-                <Input label="Prod Manager" name="prodManager" value={eventData.prodManager} onChange={handleChange} />
-                <Input label="Billing Company" name="billingCompany" value={eventData.billingCompany} onChange={handleChange} />
-                <Input label="Prep Date" name="prepDate" type="date" value={eventData.prepDate} onChange={handleChange} />
-                <Input label="Load-in Date" name="loadInDate" type="date" value={eventData.loadInDate} onChange={handleChange} />
-                <Input label="Show Date" name="showDate" type="date" value={eventData.showDate} onChange={handleChange} />
-                <Input label="Event Start Date" name="eventStartDate" type="date" value={eventData.eventStartDate || ''} onChange={handleChange} />
-                <Input label="Event End Date" name="eventEndDate" type="date" value={eventData.eventEndDate || ''} onChange={handleChange} />
+                <div className="flex items-center gap-4">
+                    <Input label="Event Name" name="name" value={eventData.name} onChange={handleChange} disabled={!isCurrentUserAdmin} />
+                    {isFinished && (
+                        <div className="mt-6">
+                            <span className="bg-green-100 text-green-800 text-sm font-medium px-3 py-1.5 rounded-full dark:bg-green-900 dark:text-green-300">
+                                ✓ Finished
+                            </span>
+                        </div>
+                    )}
+                </div>
+                <Input label="Location" name="location" value={eventData.location} onChange={handleChange} disabled={!isCurrentUserAdmin} />
+                <div>
+                    <label className="block text-sm font-medium text-secondary mb-1">Team Lead</label>
+                    <div className="flex items-center gap-2">
+                        <input
+                            type="text"
+                            value={eventData.teamLead}
+                            readOnly
+                            className="w-full input-field !bg-inner-component"
+                        />
+                        <Button onClick={() => setIsTeamLeadModalOpen(true)} disabled={!isCurrentUserAdmin} className="text-sm py-2">Add from DB</Button>
+                    </div>
+                </div>
+                <Input label="Prod Manager" name="prodManager" value={eventData.prodManager} onChange={handleChange} disabled={!isCurrentUserAdmin} />
+                <Input label="Billing Company" name="billingCompany" value={eventData.billingCompany} onChange={handleChange} disabled={!isCurrentUserAdmin} />
+                <Input label="Prep Date" name="prepDate" type="date" value={eventData.prepDate} onChange={handleChange} disabled={!isCurrentUserAdmin} />
+                <Input label="Load-in Date" name="loadInDate" type="date" value={eventData.loadInDate} onChange={handleChange} disabled={!isCurrentUserAdmin} />
+                <Input label="Show Date" name="showDate" type="date" value={eventData.showDate} onChange={handleChange} disabled={!isCurrentUserAdmin} />
+                <Input label="Event Start Date" name="eventStartDate" type="date" value={eventData.eventStartDate || ''} onChange={handleChange} disabled={!isCurrentUserAdmin} />
+                <Input label="Event End Date" name="eventEndDate" type="date" value={eventData.eventEndDate || ''} onChange={handleChange} disabled={!isCurrentUserAdmin} />
             </div>
+            <SelectTeamLeadModal 
+                isOpen={isTeamLeadModalOpen}
+                onClose={() => setIsTeamLeadModalOpen(false)}
+                onSelect={(name) => {
+                    setEventData(prev => ({...prev, teamLead: name}));
+                    setIsTeamLeadModalOpen(false);
+                }}
+            />
         </Card>
     );
 };
@@ -108,7 +146,8 @@ const DashboardView: React.FC = () => {
                 <div className="space-y-8">
                     <ContactsCard />
                     <LocationCard location={eventData.location} />
-                    <AccessCodeCard />
+
+                    <MaterialListCard />
                     {racks.length > 0 && (
                         <Card>
                             <h2 className="text-xl font-bold mb-4 text-primary">Rack Summary</h2>

@@ -65,13 +65,12 @@ const Drums: React.FC<{ el: StagePlotElement }> = ({ el }) => {
 interface StageElementRendererProps {
     element: StagePlotElement;
     isSelected: boolean;
-    onMouseDown: (e: React.MouseEvent, id: number) => void;
-    onDoubleClick: (e: React.MouseEvent, el: StagePlotElement) => void;
-    onResizeMouseDown: (e: React.MouseEvent, el: StagePlotElement) => void;
+    onPointerDown: (e: React.PointerEvent, id: number) => void;
+    onResizePointerDown: (e: React.PointerEvent, el: StagePlotElement) => void;
     getContrastingTextColor: (hex: string) => string;
 }
 
-const StageElementRenderer: React.FC<StageElementRendererProps> = ({ element: el, isSelected, onMouseDown, onDoubleClick, onResizeMouseDown, getContrastingTextColor }) => {
+const StageElementRenderer: React.FC<StageElementRendererProps> = ({ element: el, isSelected, onPointerDown, onResizePointerDown, getContrastingTextColor }) => {
 
     const renderShape = () => {
         switch(el.type) {
@@ -93,8 +92,7 @@ const StageElementRenderer: React.FC<StageElementRendererProps> = ({ element: el
     return (
         <g 
             transform={`translate(${el.x}, ${el.y})`} 
-            onMouseDown={(e) => onMouseDown(e, el.id)} 
-            onDoubleClick={e => onDoubleClick(e, el)} 
+            onPointerDown={(e) => onPointerDown(e, el.id)} 
             onClick={e => e.stopPropagation()} 
             className="cursor-pointer"
         >
@@ -127,7 +125,7 @@ const StageElementRenderer: React.FC<StageElementRendererProps> = ({ element: el
                         x={el.width - 8} y={el.height - 8} width="16" height="16" 
                         fill="var(--accent)" stroke="white" strokeWidth="2" rx="2"
                         className="cursor-se-resize"
-                        onMouseDown={(e) => onResizeMouseDown(e, el)}
+                        onPointerDown={(e) => onResizePointerDown(e, el)}
                     />
                 </>
             )}

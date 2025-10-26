@@ -9,8 +9,8 @@ import EmptyState from '../common/EmptyState';
 import ConfirmationModal from '../common/ConfirmationModal';
 
 const AttachmentIconSVG = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" className="h-full w-full" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-full w-full">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3.375 3.375 0 1112.81 8.42l-7.693 7.693a.75.75 0 01-1.06-1.06l7.693-7.693a4.5 4.5 0 016.364 6.364l-10.94 10.94A3.375 3.375 0 113.186 12.81z" />
     </svg>
 );
 
