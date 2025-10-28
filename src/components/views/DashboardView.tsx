@@ -4,6 +4,7 @@ import useStore from '../../store/useStore';
 import { isUnits } from '../../types';
 import Card from '../common/Card';
 import Input from '../common/Input';
+import AccessCodeCard from '../dashboard/AccessCodeCard';
 import ContactsCard from '../dashboard/ContactsCard';
 import LocationCard from '../dashboard/LocationCard';
 import AccessCodeCard from '../dashboard/AccessCodeCard';
@@ -144,6 +145,7 @@ const DashboardView: React.FC = () => {
                     <AttachmentsList />
                 </div>
                 <div className="space-y-8">
+                    <AccessCodeCard />
                     <ContactsCard />
                     <LocationCard location={eventData.location} />
 

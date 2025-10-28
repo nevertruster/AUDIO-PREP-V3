@@ -91,7 +91,11 @@ export const AppInitializer = () => {
 
         const projectsQuery = query(collection(db, 'projects'), orderBy('lastModified', 'desc'));
         const unsubscribeProjects = onSnapshot(projectsQuery, (snapshot) => {
-            const allProjects = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Project));
+            const allProjects = snapshot.docs.map(doc => {
+                const project = { id: doc.id, ...doc.data() } as Project;
+                console.log(`Project loaded: ${project.name}, ID: ${project.id}, Access Code: ${project.accessCode}`);
+                return project;
+            });
             setProjects(allProjects);
         }, (error) => {
             console.error("Error fetching projects:", error);
@@ -176,6 +180,10 @@ export const AppInitializer = () => {
 
         return () => unsubscribePresence();
     }, [activeProjectId, setPresence]);
+
+
+
+
 
     return null; // This component does not render anything visible.
 };

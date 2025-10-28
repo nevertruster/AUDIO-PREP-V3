@@ -18,7 +18,13 @@ const RackIconSVG = () => (
 const RackBuilderView: React.FC = () => {
     const { racks, addRack, updateRack, deleteRack } = useStore();
     const [isRackModalOpen, setRackModalOpen] = useState(false);
-    
+
+    const hasDoubleRack = racks.some(rack => rack.type === 'double');
+
+    const gridClasses = hasDoubleRack
+        ? "grid grid-cols-1 gap-8 items-start"
+        : "grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-8 items-start";
+
     return (
         <div className="space-y-8">
             <Card>
@@ -37,9 +43,9 @@ const RackBuilderView: React.FC = () => {
                     onActionClick={() => setRackModalOpen(true)}
                 />
             ) : (
-                <div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-8 items-start">
+                <div className={gridClasses}>
                     {racks.map(rack => (
-                        <div className="overflow-x-auto">
+                        <div className={`overflow-x-auto ${rack.type === 'double' ? 'min-w-[620px]' : ''}`}>
                         <Rack
                             key={rack.id}
                             rack={rack}

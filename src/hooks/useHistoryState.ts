@@ -10,6 +10,14 @@ export interface HistoryState<T> {
   resetState: (initialState: T) => void;
 }
 
+/**
+ * A custom hook that manages state with undo/redo capabilities.
+ * It tracks the history of a state object, allowing for navigation back and forth through changes.
+ * @template T The type of the state to manage.
+ * @param {T} initialState The initial state.
+ * @param {(newState: T) => void} [onStateChange] An optional callback that fires when the state is changed by undo or redo.
+ * @returns {HistoryState<T>} An object containing the current state and functions to manipulate the history.
+ */
 export const useHistoryState = <T>(
     initialState: T, 
     onStateChange: (newState: T) => void = () => {}

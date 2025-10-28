@@ -11,7 +11,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../../firebase';
 
 const TechniciansView: React.FC = () => {
-    const { technicians, setCurrentGlobalView, deleteTechnician, addToast } = useStore();
+    const { technicians, setCurrentGlobalView, deleteTechnician, addToast, setViewingTechnicianId, setMainView } = useStore();
     const [searchTerm, setSearchTerm] = useState('');
     const [technicianToDelete, setTechnicianToDelete] = useState<Technician | null>(null);
     const [editingTechnician, setEditingTechnician] = useState<Technician | null>(null);
@@ -81,18 +81,19 @@ const TechniciansView: React.FC = () => {
                             ) : (
                                 <div className="w-24 h-24 rounded-full bg-component flex items-center justify-center text-secondary text-xs">No Photo</div>
                             )}
-                            <div className="flex-grow">
+                            <div className="flex-grow min-w-0">
                                 <div className="flex justify-between items-start">
                                     <div>
                                         <h3 className="text-xl font-bold text-primary">{tech.firstName} {tech.lastName}</h3>
                                         <p className="text-secondary text-sm">{tech.email}</p>
                                     </div>
                                     <div className="text-right flex gap-2">
+                                        <Button onClick={() => { setViewingTechnicianId(tech.id); setMainView('profile'); }} className="text-xs py-1 !bg-blue-500 hover:!bg-blue-600">View Profile</Button>
                                         <Button onClick={() => setEditingTechnician(tech)} className="text-xs py-1">Edit</Button>
                                         <Button onClick={() => setTechnicianToDelete(tech)} className="!bg-red-600 hover:!bg-red-700 text-xs py-1">Delete</Button>
                                     </div>
                                 </div>
-                                <div className="mt-4 pt-4 border-t border-component grid grid-cols-2 md:grid-cols-3 gap-2">
+                                <div className="mt-4 pt-4 border-t border-component grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
                                     <DetailItem label="DNI" value={tech.dni} />
                                     <DetailItem label="Phone" value={tech.phoneNumber} />
                                     <DetailItem label="City" value={tech.city} />

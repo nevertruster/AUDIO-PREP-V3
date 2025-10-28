@@ -21,6 +21,7 @@
     "incidents": "Incidents",
     "transport": "Transport",
     "save_export": "Save & Export",
-    "admin_log": "Admin Log"
+    "admin_log": "Admin Log",
+    "chat": "Chat"
   }
 }

@@ -37,7 +37,7 @@ interface AppState {
     isLoadingAuth: boolean;
     projects: Project[];
     activeProjectId: string | null;
-    theme: 'light' | 'dark' | 'arcadia' | 'tea';
+    theme: 'light' | 'dark' | 'arcadia' | 'tea' | 'matcha';
     pendingProjectAccess: { projectId: string; callback: (code: string) => void } | null;
     toasts: ToastMessage[];
     projectTemplates: ProjectTemplate[];
@@ -45,8 +45,11 @@ interface AppState {
     grantedAccessProjects: Set<string>;
     isCurrentUserAdmin: boolean;
     currentGlobalView: 'projects' | 'technicians';
+    mainView: 'projects' | 'calendar' | 'profile';
     technicians: Technician[];
     currentUserTechnician: Technician | null;
+    viewingTechnicianId: string | null;
+    lastChatViewTimestamp: number | null;
 
 
     // Active Project Data
@@ -76,7 +79,7 @@ interface AppState {
     setIsLoadingAuth: (loading: boolean) => void;
     setProjects: (projects: Project[]) => void;
     setActiveProjectId: (projectId: string | null) => void;
-    setTheme: (theme: 'light' | 'dark' | 'arcadia' | 'tea') => void;
+    setTheme: (theme: 'light' | 'dark' | 'arcadia' | 'tea' | 'matcha') => void;
     setPendingProjectAccess: (projectAccess: { projectId: string; callback: (code: string) => void } | null) => void;
     addToast: (message: string, type?: ToastType) => void;
     setProjectTemplates: (templates: ProjectTemplate[]) => void;
@@ -84,8 +87,11 @@ interface AppState {
     setGrantedAccessProjects: (projects: Set<string>) => void;
     setIsCurrentUserAdmin: (isAdmin: boolean) => void;
     setCurrentGlobalView: (view: 'projects' | 'technicians') => void;
+    setMainView: (view: 'projects' | 'calendar' | 'profile') => void;
     setTechnicians: (technicians: Technician[]) => void;
     setCurrentUserTechnician: (technician: Technician | null) => void;
+    setViewingTechnicianId: (id: string | null) => void;
+    setLastChatViewTimestamp: (timestamp: number) => void;
 
     // Active Project Actions
     setEventData: (updater: EventDetails | ((prev: EventDetails) => EventDetails), fromRemote?: boolean) => void;
@@ -129,6 +135,7 @@ interface AppState {
     updateRack: (updatedRack: Rack) => void;
     deleteRack: (rackId: number) => void;
     deleteTechnician: (userId: string) => Promise<void>;
+    updateTechnicianProfile: (technicianId: string, data: Partial<Technician>) => Promise<void>;
     saveProjectAsTemplate: (templateName: string) => Promise<void>;
     updateMyPresence: (data: Partial<Omit<PresenceData, 'id'>>) => void;
     updateProjectAccessCode: (projectId: string, newCode: string) => Promise<void>;
@@ -138,6 +145,12 @@ interface AppState {
 const useStore = create<AppState>()(devtools((set, get) => {
     let debounceTimeout: NodeJS.Timeout | null = null;
 
+    /**
+     * Saves the entire active project state to Firestore.
+     * This function is debounced by default via `scheduleSave` but can be called immediately.
+     * It constructs the complete project data object and updates the corresponding Firestore document.
+     * @param {boolean} [immediate=false] - If true, saves immediately and shows a toast notification.
+     */
     const saveDataToFirestore = async (immediate = false) => {
         const {
             activeProjectId, projects, currentUser, addToast,
@@ -190,6 +203,10 @@ const useStore = create<AppState>()(devtools((set, get) => {
         }
     };
 
+    /**
+     * Schedules a debounced save operation to Firestore.
+     * Clears any pending save and sets a new one, preventing excessive writes during rapid changes.
+     */
     const scheduleSave = () => {
         if (debounceTimeout) clearTimeout(debounceTimeout);
         debounceTimeout = setTimeout(() => saveDataToFirestore(false), 1500);
@@ -209,8 +226,11 @@ const useStore = create<AppState>()(devtools((set, get) => {
         grantedAccessProjects: getInitialGrantedProjects(),
         isCurrentUserAdmin: false,
         currentGlobalView: 'projects',
+        mainView: 'projects',
         technicians: [],
         currentUserTechnician: null,
+        viewingTechnicianId: null,
+        lastChatViewTimestamp: null,
         eventData: {} as EventDetails,
         equipment: {} as Equipment,
         racks: [],
@@ -256,8 +276,11 @@ const useStore = create<AppState>()(devtools((set, get) => {
         },
         setIsCurrentUserAdmin: (isAdmin) => set({ isCurrentUserAdmin: isAdmin }),
         setCurrentGlobalView: (view) => set({ currentGlobalView: view }),
+        setMainView: (view) => set({ mainView: view }),
         setTechnicians: (technicians) => set({ technicians }),
         setCurrentUserTechnician: (technician) => set({ currentUserTechnician: technician }),
+        setViewingTechnicianId: (id) => set({ viewingTechnicianId: id }),
+        setLastChatViewTimestamp: (timestamp) => set({ lastChatViewTimestamp: timestamp }),
 
         // Active Project Actions with Auto-Save
         setEventData: (updater, fromRemote) => {
@@ -396,9 +419,59 @@ const useStore = create<AppState>()(devtools((set, get) => {
         resetStageplotState: (state) => set({ stageplotHistory: { past: [], present: state, future: [] } }),
 
         // Other high-level actions
+        /**
+         * Sets the active project, handling access control.
+         * Checks if the user is an admin or owner, or if they have a valid access code.
+         * Prompts for an access code if required and not already granted.
+         * @param {string} projectId The ID of the project to select.
+         */
         selectProject: async (projectId) => {
-            set({ activeProjectId: projectId });
+            const { projects, grantedAccessProjects, setGrantedAccessProjects, setPendingProjectAccess, addToast, isCurrentUserAdmin, currentUser } = get();
+            const project = projects.find(p => p.id === projectId);
+
+            if (!project) {
+                addToast("Project not found.", "error");
+                return;
+            }
+
+            // Admins and owners can bypass the access code
+            if (isCurrentUserAdmin || project.ownerId === currentUser?.uid) {
+                set({ activeProjectId: projectId });
+                return;
+            }
+
+            // For normal users, an access code is required.
+            if (!project.accessCode) {
+                addToast("This project is not accessible. Please contact an administrator.", "error");
+                return;
+            }
+
+            // Check for access code
+            if (!grantedAccessProjects.has(projectId)) {
+                setPendingProjectAccess({
+                    projectId,
+                    callback: (enteredCode) => {
+                        if (enteredCode === project.accessCode) {
+                            const newGranted = new Set(grantedAccessProjects);
+                            newGranted.add(projectId);
+                            setGrantedAccessProjects(newGranted);
+                            set({ activeProjectId: projectId, pendingProjectAccess: null });
+                            addToast('Access granted!', 'success');
+                        } else {
+                            addToast('Incorrect access code.', 'error');
+                        }
+                    }
+                });
+            } else {
+                set({ activeProjectId: projectId });
+            }
         },
+        /**
+         * Creates a new project in Firestore.
+         * Admins can create a blank project or one based on a selected template.
+         * A unique 6-character access code is automatically generated.
+         * @param {ProjectTemplate} [template] - An optional template to base the new project on.
+         */
         createProject: async (template) => {
             const { currentUser, addToast, isCurrentUserAdmin } = get();
             if (!currentUser || !isCurrentUserAdmin) {
@@ -409,17 +482,30 @@ const useStore = create<AppState>()(devtools((set, get) => {
             if (template) {
                 newProjectData.eventData.name = `${template.name} (copy)`;
             }
-                    const projectDoc = {
-                        name: newProjectData.eventData.name,
-                        lastModified: Date.now(),
-                        ownerId: currentUser.uid,
-                        ownerEmail: currentUser.email || 'Unknown',
-                        data: newProjectData,
-                        isArchived: false,
-                    };            try {
+
+            const generateAccessCode = () => {
+                const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+                let result = '';
+                for (let i = 0; i < 6; i++) {
+                    result += chars.charAt(Math.floor(Math.random() * chars.length));
+                }
+                return result;
+            };
+
+            const projectDoc = {
+                name: newProjectData.eventData.name,
+                lastModified: Date.now(),
+                ownerId: currentUser.uid,
+                ownerEmail: currentUser.email || 'Unknown',
+                data: newProjectData,
+                isArchived: false,
+                accessCode: generateAccessCode(),
+            };
+            try {
                 const docRef = await addDoc(collection(db, 'projects'), projectDoc);
                 set({ activeProjectId: docRef.id });
                 addToast('New project created for everyone!', 'success');
+                console.log('New project created with access code:', projectDoc.accessCode);
             } catch (error) {
                 console.error("Error creating project:", error);
                 addToast("Could not create project.", "error");
@@ -524,6 +610,17 @@ const useStore = create<AppState>()(devtools((set, get) => {
             } catch (error) {
                 console.error("Error deleting technician profile:", error);
                 addToast("Could not delete technician profile.", "error");
+            }
+        },
+        updateTechnicianProfile: async (technicianId, data) => {
+            const { addToast } = get();
+            const techDocRef = doc(db, 'technicians', technicianId);
+            try {
+                await updateDoc(techDocRef, data);
+                addToast('Profile updated successfully!', 'success');
+            } catch (error) {
+                console.error("Error updating technician profile:", error);
+                addToast('Failed to update profile.', 'error');
             }
         },
         saveProject: () => saveDataToFirestore(true),

@@ -2,7 +2,7 @@ import React from 'react';
 import Card from '../common/Card';
 import StaffList from '../personnel/StaffList';
 import TimeLogCalendar from '../personnel/TimeLogCalendar';
-import Chat from '../personnel/Chat';
+
 
 const PersonnelView: React.FC = () => {
   return (
@@ -23,9 +23,7 @@ const PersonnelView: React.FC = () => {
           <Card>
             <TimeLogCalendar />
           </Card>
-          <Card>
-            <Chat />
-          </Card>
+
         </div>
 
       </div>

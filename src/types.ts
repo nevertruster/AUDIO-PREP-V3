@@ -16,7 +16,8 @@ export type ViewType =
   | 'transport'
   | 'tasks'
   | 'admin_log'
-  | 'technicians';
+  | 'technicians'
+  | 'chat';
 
 // For AppContext.tsx and others
 export interface Project {
@@ -26,25 +27,35 @@ export interface Project {
   ownerId: string;
   ownerEmail: string;
   isArchived?: boolean;
+  archivedAt?: number;
+  accessCode?: string;
   data: ProjectState;
+}
 
+export interface CalendarEvent {
+    id: string;
+    title: string;
+    startDate: string;
+    endDate: string;
+    isInternal?: boolean;
 }
 
 export interface Technician {
-  id: string; // Corresponds to user UID
-  firstName: string;
-  lastName: string;
-  dob: string; // Date of birth
-  dni: string;
-  city: string;
-  phoneNumber: string;
-  heightCertification: boolean;
-  drivingLicense: boolean;
-  forkliftLicense: boolean;
-  liftLicense: boolean;
-  willingToDrive: boolean;
-  email: string;
-  photoURL?: string;
+    id: string; // Corresponds to user UID
+    firstName: string;
+    lastName: string;
+    dob: string; // Date of birth
+    dni: string;
+    city: string;
+    phoneNumber: string;
+    heightCertification: boolean;
+    drivingLicense: boolean;
+    forkliftLicense: boolean;
+    liftLicense: boolean;
+    willingToDrive: boolean;
+    email: string;
+    photoURL?: string;
+    externalEvents?: CalendarEvent[];
 }
 
 export interface Incident {

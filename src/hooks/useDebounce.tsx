@@ -1,9 +1,13 @@
 import { useState, useEffect } from 'react';
 
-// This hook debounces a value, which means it only updates its output
-// after a specified amount of time has passed without the input value changing.
-// This is useful for delaying expensive operations like API calls until the user
-// has stopped typing or making changes.
+/**
+ * Debounces a value, only updating the returned value when the input value has not changed for a specified delay.
+ * This is useful for delaying expensive operations (e.g., API calls, Firestore writes) until a user has stopped typing.
+ * @template T The type of the value to debounce.
+ * @param {T} value The value to debounce.
+ * @param {number} delay The debounce delay in milliseconds.
+ * @returns {T} The debounced value.
+ */
 export function useDebounce<T>(value: T, delay: number): T {
   // State and setters for debounced value
   const [debouncedValue, setDebouncedValue] = useState<T>(value);

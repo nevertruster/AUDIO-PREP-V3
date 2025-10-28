@@ -352,7 +352,7 @@ const Rack: React.FC<RackProps> = ({ rack, onUpdate, onDeleteRack }) => {
         // Find the first available slot for the copied item
         for (let u = 1; u <= rack.height - copiedItem.sizeU + 1; u++) {
             const potentialItem = { ...copiedItem, startU: u };
-            if (!isPositionOccupied(potentialItem, equipmentList)) {
+            if (!isPositionOccupied(rack, potentialItem, equipmentList)) {
                 addEquipmentToRack(potentialItem);
                 addToast('Item pasted!', 'success');
                 foundPosition = true;
@@ -610,7 +610,7 @@ ${existingEquipmentJSON}
     const totalPower = frontStats.power + backStats.power;
 
     return (
-        <div className="bg-component rounded-xl shadow-xl overflow-hidden">
+        <div className="bg-component rounded-xl shadow-xl">
             <div className="p-4 md:p-6 border-b border-component">
                 {isEditingName ? (
                     <Input
@@ -659,7 +659,7 @@ ${existingEquipmentJSON}
                 <div className="w-px h-10 bg-border-medium"></div>
                 <div><div className="text-2xl font-bold text-accent">{totalPower} W</div><div className="text-xs text-secondary uppercase font-semibold">Est. Power Draw</div></div>
             </div>
-            <div className="px-4 md:px-6 pb-16 flex justify-center">
+            <div className="px-4 md:px-6 pb-24 flex">
                  <div ref={rackRef} className="bg-[#262c3a] border-t-4 border-l-4 border-r-4 border-b-8 border-[#414856] rounded-lg shadow-2xl p-2 relative inline-block" style={{ touchAction: 'none' }} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerLeave={handlePointerUp}>
                     <div className="absolute inset-0 border-4 border-gray-400 rounded-md pointer-events-none"></div><div className="absolute inset-2 border-2 border-gray-800 rounded-sm pointer-events-none"></div>
                     <div className="flex justify-center gap-2 relative z-0">{renderColumn('left')}{rack.type === 'double' && <div className="w-4 bg-[#262c3a]"></div>}{rack.type === 'double' && renderColumn('right')}</div>
